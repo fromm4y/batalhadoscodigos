@@ -265,7 +265,7 @@ service cloud.firestore {
           && request.resource.data.connected is bool
           // matchId: só para entrar sozinha contra a máquina, ou na Aliança do Ep. 5, se ainda não tinha confronto
           && (request.resource.data.get('matchId', null) == resource.data.get('matchId', null)
-            || (resource.data.get('matchId', null) == null && request.resource.data.get('matchId', null) == 'maq_' + teamId)
+            || (resource.data.get('matchId', null) == null && isOwnMachineMatch(request.resource.data.get('matchId', ''), teamId))
             || (resource.data.get('matchId', null) == null && request.resource.data.get('matchId', null) == 'coop'))
           // reforço recebido (Ep. 5): só marca uma vez
           && (resource.data.get('reinforcedBy', null) == null
@@ -275,12 +275,21 @@ service cloud.firestore {
           && request.resource.data.progress.lockIndex >= resource.data.progress.lockIndex
           && request.resource.data.progress.lockIndex <= 3;
         // A Narradora liga cada dupla ao confronto e lança pontos de confronto.
+        // 30/11: e passa a dupla para outro episódio (recomeça progresso, dicas, habilidades...).
         allow update: if isInstructor()
           && sessionDoc(sessionId).instructorId == request.auth.uid
-          && changedOnly(['matchId', 'side', 'episodePoints', 'hints', 'abilities', 'phaseOverride']);
+          && changedOnly(['matchId', 'side', 'episodePoints', 'hints', 'abilities', 'phaseOverride',
+            'episodeOverride', 'mode', 'progress', 'misses', 'bonusSolvedAt', 'equippedCard', 'cardUses',
+            'cardBoost', 'helpUsed', 'reinforcedBy', 'solvedCount', 'finishedAt'])
+          && (request.resource.data.get('episodeOverride', null) == null
+            || request.resource.data.episodeOverride.matches('ep[0-9]+'));
         allow create, delete: if false;
       }
 
+      // Confronto da dupla contra a máquina: `maq_{dupla}` ou, em outro episódio (30/11), `maq_{dupla}_epN`
+      function isOwnMachineMatch(mid, teamId) {
+        return mid == 'maq_' + teamId || mid.matches('maq_' + teamId + '_ep[0-9]+');
+      }
       // ---------- sessions/{sessionId}/matches/{matchId} (cabo de guerra, SPEC 6.1) ----------
       function inMatch(m) {
         return isTeam() && request.auth.token.sessionId == sessionId
@@ -315,7 +324,7 @@ service cloud.firestore {
         allow create: if (isInstructor() && sessionDoc(sessionId).instructorId == request.auth.uid)
           // dupla atrasada cria o próprio confronto contra a máquina
           || (teamSessionOpen() && request.auth.token.sessionId == sessionId
-            && matchId == 'maq_' + request.auth.token.teamId
+            && isOwnMachineMatch(matchId, request.auth.token.teamId)
             && inMatch(request.resource.data)
             && request.resource.data.machineSide in ['red', 'blue']
             && request.resource.data.bar == 0

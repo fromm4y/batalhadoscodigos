@@ -27,6 +27,14 @@
 | 28–40 | **Cofre** (12 min)       | Clique **Liberar: Cofre**. Quem estava na frente na barra ganha a Dica 1 grátis.                                                                                                                                                                                                                                                                                                                                                      | O Cofre (tear de blocos). Quem resolver primeiro vence o confronto.                                                                     |
 | 40–47 | **Fim** (guia 10 min)    | Clique **Liberar: Fim** (os confrontos sem vencedor são decididos pela barra). Leia a **revelação** do roteiro. No projetor, alterne **🏆 Ranking** e **📡 Gancho** (botões no canto).                                                                                                                                                                                                                                                | Vitória/Quase/Empate → extrato → ranking + ⭐ destaque da aula → revelação + carta do Álbum → TRANSMISSÃO INTERCEPTADA                  |
 
+## Dupla terminou antes? Próximo episódio na mesma aula 🚀
+
+1. No painel **📺 Episódios na sessão**, aparece "Passar quem abriu o Cofre (N) para o Ep. X". Um clique: a dupla ganha a carta e os selos do episódio que terminou e começa o próximo no planejamento.
+2. Uma dupla só: clique nela → **📺 Episódio desta dupla** → escolha → "Passar para este episódio".
+3. O grupo novo tem **as próprias fases** (Planejamento → Cadeados → Cofre → Fim): nada abre sem você. Nos Cadeados, cada dupla joga contra o robô.
+4. **Pista falada:** abra "📜 Roteiro deste episódio", fale a pista para o grupo e clique em "📻 Já falei a pista". A transmissão da turma não vale para quem está em outro episódio.
+5. Se a dupla jogava contra outra dupla que ainda não terminou, o **robô assume o lugar** dela: a rival continua jogando normalmente.
+
 ## Ep. 5 (Deep Blue): a turma inteira contra a máquina 🤝
 
 - **Planejamento:** ninguém escolhe lado. Cada dupla clica em **"Entrar na Aliança"**; você clica em **"🤝 Formar a Aliança"** (no lugar de "Formar confrontos").

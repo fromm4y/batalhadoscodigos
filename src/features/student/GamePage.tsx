@@ -36,6 +36,7 @@ import { JailScreen } from '@/features/game/JailScreen';
 import { MuseumEventOverlay } from '@/features/game/MuseumEventOverlay';
 import { eventDurationMs, eventSucceeded, jailUntilMs } from '@/engine/museumEvent';
 import { useNow } from '@/lib/useNow';
+import { effectiveEpisode } from '@/engine/episodeSwitch';
 import { setMusic, type MusicTheme } from '@/audio/engine';
 import { AudioControls } from '@/components/game/AudioControls';
 import { LobbyScreen } from './LobbyScreen';
@@ -191,9 +192,17 @@ function Game({ claims }: { claims: TeamClaims }) {
     return () => clearInterval(t);
   }, [runMachine, matchId, level, phase, claims.sessionId, eventRunning, frozen]);
 
-  const episodeId = session && session !== 'missing' ? session.episodeId : null;
+  // 30/11: a dupla pode estar num episódio diferente do da turma (a Narradora passou)
+  const sessionEpisodeId = session && session !== 'missing' ? session.episodeId : null;
+  const episodeId = sessionEpisodeId ? effectiveEpisode(player, sessionEpisodeId) : null;
+  const otherEpisode = !!sessionEpisodeId && episodeId !== sessionEpisodeId;
   useEffect(() => {
-    if (episodeId) void loadEpisode(episodeId).then(setEpisode);
+    if (!episodeId) return;
+    let alive = true;
+    void loadEpisode(episodeId).then((e) => alive && setEpisode(e));
+    return () => {
+      alive = false;
+    };
   }, [episodeId]);
 
   // Presença: avisa que está conectada (o painel da Narradora mostra quem caiu).
@@ -230,11 +239,16 @@ function Game({ claims }: { claims: TeamClaims }) {
     classId: claims.classId,
     teamId: claims.teamId,
     episodeId: episodeId ?? '',
+    sessionEpisodeId: sessionEpisodeId ?? undefined,
   };
 
   // RN-45: quem está no passo da pista falada recebe a transmissão quando ela acontece.
+  // em outro episódio, a pista é falada pela Narradora para o grupo (não vale a da turma)
   const transmissionOn =
-    session !== null && session !== 'missing' && session.transmission?.active === true;
+    session !== null &&
+    session !== 'missing' &&
+    session.transmission?.active === true &&
+    !otherEpisode;
   const waitingClue = (() => {
     if (!episode || !player || !level || !player.side || session === null || session === 'missing')
       return false;
@@ -263,6 +277,20 @@ function Game({ claims }: { claims: TeamClaims }) {
       void applyReinforcement(ctx, reinforcement.from, reinforcement.key).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reinforcement?.from, reinforcement?.key]);
+
+  // 30/11: dupla em outro episódio que já tem lado entra sozinha contra a máquina quando a
+  // Narradora libera os cadeados só para ela (o botão do grupo já cria o confronto).
+  const autoJoin =
+    otherEpisode &&
+    !!player?.side &&
+    !player.matchId &&
+    !episode?.alliance &&
+    (phase === 'locks' || phase === 'vault');
+  useEffect(() => {
+    if (autoJoin && player?.side)
+      void joinLateAgainstMachine(ctx, player.side).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoJoin]);
 
   // Evento do museu (RN-32 a RN-35): só para quem está jogando os cadeados.
   const inEvent =
@@ -315,7 +343,7 @@ function Game({ claims }: { claims: TeamClaims }) {
   if (session === null) return <Waiting text="Conectando ao museu..." />;
   if (!open)
     return <NoSignalScreen detail="A missão desta sessão terminou. Esperem a próxima aula!" />;
-  if (!team || !player || !episode || !level)
+  if (!team || !player || !episode || !level || episode.id !== episodeId)
     return <Waiting text="Buscando a ficha da dupla..." />;
 
   let screen;
@@ -351,7 +379,8 @@ function Game({ claims }: { claims: TeamClaims }) {
         onChooseSide={(s) => (episode.alliance ? joinAlliance(ctx) : chooseSide(ctx, s))}
         onChooseMode={(m) => chooseMode(ctx, m)}
         onEquipCard={(id) => void equipCard(ctx, id)}
-        session={session}
+        session={otherEpisode ? { episodeId: episode.id } : session}
+        advanced={otherEpisode}
       />
     );
   } else if (effective.phase === 'end') {
@@ -367,7 +396,7 @@ function Game({ claims }: { claims: TeamClaims }) {
         sessionPlayers={endPlayers}
       />
     );
-  } else if (!player.side || (session.matchesFormed && !player.matchId)) {
+  } else if (!player.side || ((session.matchesFormed || otherEpisode) && !player.matchId)) {
     // Chegou atrasada (RN-07): escolhe o lado e entra direto contra a máquina.
     screen = (
       <PlanningScreen

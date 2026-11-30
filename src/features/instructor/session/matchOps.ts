@@ -26,6 +26,7 @@ import {
   coopEndAwards,
   newCoopState,
 } from '@/engine/coop';
+import { effectiveEpisode, inOtherEpisode } from '@/engine/episodeSwitch';
 import { formMatches, leader, resolveByBar } from '@/engine/match';
 import { applyDelta, POINTS } from '@/engine/scoring';
 import { newMatchDoc } from '@/features/game/actions';
@@ -55,7 +56,8 @@ export async function awardPoints(
       if (!effective) return;
       tx.set(doc(collection(db, 'classes', c.session.classId, 'teams', a.teamId, 'ledger')), {
         sessionId: c.sessionId,
-        episodeId: c.session.episodeId,
+        // 30/11: o episódio que a dupla joga (pode ser outro que o da turma)
+        episodeId: effectiveEpisode(p, c.session.episodeId),
         delta: effective,
         reason: a.reason,
         at: serverTimestamp(),
@@ -70,7 +72,10 @@ export async function awardPoints(
 export async function formSessionMatches(c: Ctx): Promise<{ matches: number; bonus: number }> {
   const { db } = getFirebase();
   const playersSnap = await getDocs(collection(db, 'sessions', c.sessionId, 'players'));
-  const players = playersSnap.docs.map((d) => d.data() as PlayerDoc).filter((p) => !p.matchId);
+  // 30/11: quem está em outro episódio joga contra a máquina no grupo dele
+  const players = playersSnap.docs
+    .map((d) => d.data() as PlayerDoc)
+    .filter((p) => !p.matchId && !inOtherEpisode(p, c.session.episodeId));
   const formation = formMatches(
     players.map((p) => ({ teamId: p.teamId, side: p.side, mode: p.mode ?? null })),
   );
@@ -113,10 +118,16 @@ export async function formSessionMatches(c: Ctx): Promise<{ matches: number; bon
  * Ep. 5 (RN-C1/C2): "Formar a Aliança". Um único confronto `coop` (turma × máquina) com todas as
  * duplas; cada dupla vai para o lado da turma. Quem chegar depois entra sozinha (`joinAlliance`).
  */
-export async function formAlliance(c: Ctx): Promise<{ teams: number }> {
+export async function formAlliance(c: Ctx, onlyTeams?: string[]): Promise<{ teams: number }> {
   const { db } = getFirebase();
   const playersSnap = await getDocs(collection(db, 'sessions', c.sessionId, 'players'));
-  const teams = playersSnap.docs.map((d) => (d.data() as PlayerDoc).teamId);
+  // 30/11: `onlyTeams` = um grupo que está em outro episódio (a Aliança é só dele)
+  const teams = onlyTeams
+    ? onlyTeams
+    : playersSnap.docs
+        .map((d) => d.data() as PlayerDoc)
+        .filter((p) => !inOtherEpisode(p, c.session.episodeId))
+        .map((p) => p.teamId);
   const ref = doc(db, 'sessions', c.sessionId, 'matches', COOP_MATCH_ID);
   await runTransaction(db, async (tx) => {
     const cur = (await tx.get(ref)).data() as MatchDoc | undefined;
@@ -131,18 +142,19 @@ export async function formAlliance(c: Ctx): Promise<{ teams: number }> {
         matchId: COOP_MATCH_ID,
         side: COOP_CLASS_SIDE,
       });
-    tx.update(doc(db, 'sessions', c.sessionId), { matchesFormed: true });
+    if (!onlyTeams) tx.update(doc(db, 'sessions', c.sessionId), { matchesFormed: true });
   });
   return { teams: teams.length };
 }
 
 /** RN-18: ao liberar o Cofre, quem está à frente na barra ganha a vantagem (Dica 1 grátis). */
-export async function markVaultLeaders(c: Ctx): Promise<void> {
+export async function markVaultLeaders(c: Ctx, onlyMatchIds?: string[]): Promise<void> {
   const { db } = getFirebase();
   const matches = await getDocs(collection(db, 'sessions', c.sessionId, 'matches'));
   const batch = writeBatch(db);
   for (const m of matches.docs) {
     const data = m.data() as MatchDoc;
+    if (!inScope(m.id, data, c, onlyMatchIds)) continue;
     if (!data.winner) batch.update(m.ref, { vaultLeader: leader(data.bar) });
   }
   await batch.commit();
@@ -152,7 +164,19 @@ export async function markVaultLeaders(c: Ctx): Promise<void> {
  * RN-20: ao liberar o fim, confrontos sem Cofre resolvido são decididos pela barra
  * (+5 para o vencedor humano; empate = +2 para cada dupla). A máquina não pontua (RN-23).
  */
-export async function resolveOpenMatches(c: Ctx): Promise<{
+/**
+ * 30/11: os botões da TURMA mexem só nos confrontos do episódio da turma; os de um grupo em outro
+ * episódio passam a lista dos confrontos dele.
+ */
+function inScope(id: string, m: MatchDoc, c: Ctx, only?: string[]): boolean {
+  if (only) return only.includes(id);
+  return !m.episodeId || m.episodeId === c.session.episodeId;
+}
+
+export async function resolveOpenMatches(
+  c: Ctx,
+  onlyMatchIds?: string[],
+): Promise<{
   resolved: number;
   winners: Record<string, MatchDoc['winner']>;
   leaders: Record<string, MatchDoc['vaultLeader']>;
@@ -165,6 +189,7 @@ export async function resolveOpenMatches(c: Ctx): Promise<{
   // quem estava na frente ao liberar o Cofre (selo Virada)
   const leaders: Record<string, MatchDoc['vaultLeader']> = {};
   for (const m of matches.docs) {
+    if (!inScope(m.id, m.data() as MatchDoc, c, onlyMatchIds)) continue;
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(m.ref);
       const data = snap.data() as MatchDoc | undefined;
@@ -228,21 +253,28 @@ export async function grantEpisodeCards(
     episode: Episode | null;
     level: Level | null;
     seasonEpisodes: string[];
+    /** 30/11: episódio das cartas (sem o campo = o da turma) */
+    episodeId?: string;
   },
+  /** 30/11: só estas duplas (um grupo em outro episódio, ou a dupla que passou de episódio) */
+  onlyTeams?: string[],
 ): Promise<number> {
   const { db } = getFirebase();
   const playersSnap = await getDocsFromServer(collection(db, 'sessions', c.sessionId, 'players'));
-  const players = playersSnap.docs.map((d) => d.data() as PlayerDoc);
+  const ep = extra.episodeId ?? c.session.episodeId;
+  const all = playersSnap.docs.map((d) => d.data() as PlayerDoc);
+  // quem jogou este episódio nesta sessão (a corrida do selo ⚡ é entre elas)
+  const peers = all.filter((p) => effectiveEpisode(p, c.session.episodeId) === ep);
+  const players = onlyTeams ? all.filter((p) => onlyTeams.includes(p.teamId)) : peers;
   const matches = Object.fromEntries(
     Object.entries(winners).map(([id, winner]) => [id, { winner }]),
   );
   const grants = cardsToGrant(players, matches);
   // Cofre mais rápido da turma (selo ⚡): o menor horário entre quem resolveu
-  const vaultTimes = players
+  const vaultTimes = [...peers, ...players]
     .map((p) => p.progress.vaultSolvedAt?.toMillis?.())
     .filter((t): t is number => typeof t === 'number');
   const fastest = vaultTimes.length ? Math.min(...vaultTimes) : null;
-  const ep = c.session.episodeId;
   let granted = 0;
   for (const g of grants) {
     const p = players.find((x) => x.teamId === g.teamId);

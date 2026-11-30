@@ -25,6 +25,8 @@ import type { Level, MatchDoc, PlayerDoc, SessionDoc } from '@/types/domain';
 import { InstructorLayout } from '../InstructorLayout';
 import { isOnline } from '../presence';
 import { SessionControls } from './SessionControls';
+import { EpisodeGroupsPanel } from './EpisodeGroupsPanel';
+import { epLabel } from './epLabel';
 
 const PHASE_LABEL = {
   lobby: 'Lobby (entrada das duplas)',
@@ -55,6 +57,19 @@ export function SessionPage() {
   useEffect(() => {
     if (episodeId) void loadEpisode(episodeId).then(setEpContent);
   }, [episodeId]);
+  // 30/11: conteúdo dos episódios das duplas que passaram para outro
+  const otherIds = [
+    ...new Set(players.data.map((p) => p.episodeOverride).filter((x): x is string => !!x)),
+  ]
+    .sort()
+    .join(',');
+  const [otherEps, setOtherEps] = useState<Record<string, Episode>>({});
+  useEffect(() => {
+    for (const id of otherIds.split(',').filter(Boolean))
+      void loadEpisode(id).then((e) => e && setOtherEps((m) => ({ ...m, [id]: e })));
+  }, [otherIds]);
+  const episodeOf = (p: PlayerDoc) =>
+    p.episodeOverride ? (otherEps[p.episodeOverride] ?? null) : epContent;
 
   if (session.loading) return <InstructorLayout title="Sessão">{null}</InstructorLayout>;
   const s = session.data;
@@ -161,6 +176,13 @@ export function SessionPage() {
                 level={cls.data?.level ?? null}
                 players={players.data}
               />
+              <EpisodeGroupsPanel
+                ctx={{ sessionId, session: s, uid: profile.uid }}
+                session={s}
+                level={cls.data?.level ?? null}
+                players={players.data}
+                teams={teams.data}
+              />
               <EventFreezePanel sessionId={sessionId} session={s} episode={epContent} />
             </>
           )}
@@ -185,7 +207,7 @@ export function SessionPage() {
                   const flags = teamFlags(
                     p,
                     matches.data,
-                    epContent,
+                    episodeOf(p),
                     cls.data?.level ?? null,
                     s,
                     now,
@@ -220,6 +242,11 @@ export function SessionPage() {
                               : `${p.progress.lockIndex}/3 cadeados`}
                             {' · '}
                             {p.episodePoints} pts
+                            {p.episodeOverride && (
+                              <span className="ml-1 font-bold text-brass">
+                                · 📺 {epLabel(p.episodeOverride).split(' — ')[0]}
+                              </span>
+                            )}
                           </p>
                         </div>
                         <span
@@ -267,7 +294,7 @@ export function SessionPage() {
               ctx={{ sessionId, session: s, uid: profile.uid }}
               team={t}
               player={p}
-              episode={epContent}
+              episode={episodeOf(p)}
               level={cls.data?.level ?? null}
               onClose={() => setSelected(null)}
             />
@@ -327,7 +354,7 @@ function teamFlags(
     flags.push('📡 tela chiando');
   }
   const phase = p.phaseOverride ?? s.phase;
-  if (p.phaseOverride) flags.push(`⏩ fase própria: ${p.phaseOverride}`);
+  if (p.phaseOverride) flags.push(`⏩ fase própria: ${PHASE_LABEL[p.phaseOverride]}`);
   if (ep && level && p.side && !p.progress.heardTransmission) {
     const st = currentStage(phase, p.progress);
     if (

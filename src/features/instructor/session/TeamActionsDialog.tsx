@@ -12,6 +12,11 @@ import type { Level, Phase, PlayerDoc, TeamDoc } from '@/types/domain';
 import { useLedger, type WithId } from '../data';
 import type { Ctx } from './matchOps';
 import { giveAbility, giveFreeHint, givePoints, setPhaseOverride, setSide } from './sessionOps';
+import { seasonEpisodes, nextInSeason } from '@/content/season';
+import { effectiveEpisode } from '@/engine/episodeSwitch';
+import { useSeasonOrder } from '@/features/game/useEpisodeHook';
+import { moveTeamToEpisode } from './episodeOps';
+import { epLabel } from './epLabel';
 
 const PHASES: { id: Phase | 'turma'; label: string }[] = [
   { id: 'turma', label: 'Igual à turma' },
@@ -44,7 +49,15 @@ export function TeamActionsDialog({ ctx, team, player, episode, level, onClose }
     episode && level && player.side && stage.kind === 'challenge'
       ? resolveChallenge(episode, player.side, level, stage.slot, stage.step)
       : null;
-  const canChangeSide = ctx.session.phase === 'lobby' || ctx.session.phase === 'planning';
+  const canChangeSide =
+    !player.episodeOverride && (ctx.session.phase === 'lobby' || ctx.session.phase === 'planning');
+  // 30/11: passar a dupla para outro episódio (para frente; o da turma não entra na lista)
+  const order = useSeasonOrder('instructor');
+  const seasonIds = seasonEpisodes(order).map((e) => e.id);
+  const current = effectiveEpisode(player, ctx.session.episodeId);
+  const targets = seasonIds.filter((id) => id !== current && id !== ctx.session.episodeId);
+  const [target, setTarget] = useState(() => nextInSeason(order, current) ?? targets[0] ?? '');
+  const [confirmMove, setConfirmMove] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -191,6 +204,74 @@ export function TeamActionsDialog({ ctx, team, player, episode, level, onClose }
               ))}
             </select>
           </label>
+
+          <fieldset className="grid gap-2 border-2 border-dashed border-ink/40 p-3">
+            <legend className="px-1 font-type text-sm uppercase">📺 Episódio desta dupla</legend>
+            <p className="text-sm">
+              Agora: <strong>{epLabel(current)}</strong>
+              {player.episodeOverride ? ' (diferente da turma)' : ' (o da turma)'}
+            </p>
+            {targets.length > 0 ? (
+              <>
+                <select
+                  value={targets.includes(target) ? target : ''}
+                  onChange={(e) => {
+                    setTarget(e.target.value);
+                    setConfirmMove(false);
+                  }}
+                  className="min-h-11 border-[3px] border-ink bg-paper px-3 font-bold"
+                  aria-label="Passar para o episódio"
+                >
+                  <option value="">Escolha o episódio...</option>
+                  {targets.map((id) => (
+                    <option key={id} value={id}>
+                      {epLabel(id)}
+                    </option>
+                  ))}
+                </select>
+                {confirmMove ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm">
+                      Fecha o episódio atual (carta e selos) e começa o novo no planejamento.
+                    </span>
+                    <ComicButton
+                      variant="red"
+                      icon="🚀"
+                      onClick={() =>
+                        void run(
+                          async () => {
+                            await moveTeamToEpisode(ctx, team.id, target, {
+                              level,
+                              seasonEpisodes: seasonIds,
+                            });
+                            setConfirmMove(false);
+                          },
+                          `Pronto! A dupla foi para o ${epLabel(target)}. Libere as fases no painel "Episódios na sessão".`,
+                        )
+                      }
+                    >
+                      Sim, passar
+                    </ComicButton>
+                    <ComicButton variant="paper" onClick={() => setConfirmMove(false)}>
+                      Cancelar
+                    </ComicButton>
+                  </div>
+                ) : (
+                  <ComicButton
+                    variant="brass"
+                    icon="🚀"
+                    disabled={!targets.includes(target)}
+                    onClick={() => setConfirmMove(true)}
+                    className="self-start"
+                  >
+                    Passar para este episódio
+                  </ComicButton>
+                )}
+              </>
+            ) : (
+              <p className="text-sm">Não há outro episódio para frente nesta temporada.</p>
+            )}
+          </fieldset>
 
           {canChangeSide && (
             <div className="flex items-center gap-2">

@@ -1,0 +1,174 @@
+/**
+ * Trocar de episódio na mesma sessão (pedido da May, 30/11): a Narradora passa a dupla que
+ * terminou para outro episódio e libera as fases desse grupo (RN-05: nada abre sozinho).
+ */
+import {
+  doc,
+  getDocFromServer,
+  updateDoc,
+  writeBatch,
+  type DocumentReference,
+} from 'firebase/firestore';
+import { loadEpisode } from '@/content/episodes';
+import type { Episode } from '@/content/types';
+import {
+  balancedSide,
+  effectiveEpisode,
+  freshEpisodeFields,
+  machineMatchIdFor,
+} from '@/engine/episodeSwitch';
+import { newMatchDoc } from '@/features/game/actions';
+import { getFirebase } from '@/lib/firebase';
+import type { Level, MatchDoc, Phase, PlayerDoc, Side } from '@/types/domain';
+import {
+  formAlliance,
+  grantEpisodeCards,
+  markVaultLeaders,
+  resolveOpenMatches,
+  type Ctx,
+} from './matchOps';
+
+type Extra = { level: Level | null; seasonEpisodes: string[] };
+
+const db = () => getFirebase().db;
+const playerRef = (c: Ctx, teamId: string) => doc(db(), 'sessions', c.sessionId, 'players', teamId);
+const matchRef = (c: Ctx, id: string) => doc(db(), 'sessions', c.sessionId, 'matches', id);
+const other = (s: Side): Side => (s === 'red' ? 'blue' : 'red');
+
+async function read<T>(ref: DocumentReference): Promise<T | null> {
+  const snap = await getDocFromServer(ref);
+  return snap.exists() ? (snap.data() as T) : null;
+}
+
+/**
+ * Passa a dupla para o episódio `target`. Antes, fecha o episódio em que ela estava:
+ * - contra a máquina: o confronto é decidido agora (Cofre ou barra, RN-20);
+ * - contra outra dupla que ainda joga: o robô assume o lugar dela (a rival continua);
+ * - a dupla ganha a carta, o carimbo e os selos do episódio que terminou.
+ * Depois, recomeça no planejamento do episódio novo (pontos do dia continuam).
+ */
+export async function moveTeamToEpisode(
+  c: Ctx,
+  teamId: string,
+  target: string,
+  extra: Extra,
+): Promise<boolean> {
+  const p = await read<PlayerDoc>(playerRef(c, teamId));
+  if (!p) return false;
+  const from = effectiveEpisode(p, c.session.episodeId);
+  if (from === target) return false;
+
+  let winners: Record<string, MatchDoc['winner']> = {};
+  let leaders: Record<string, MatchDoc['vaultLeader']> = {};
+  if (p.matchId) {
+    const m = await read<MatchDoc>(matchRef(c, p.matchId));
+    if (m && !m.winner && !m.coop && m.redTeamId && m.blueTeamId && p.side) {
+      // rival humana ainda jogando: o robô entra no lugar da dupla que saiu
+      await updateDoc(matchRef(c, p.matchId), {
+        [p.side === 'red' ? 'redTeamId' : 'blueTeamId']: null,
+        machineSide: p.side,
+        machine: {
+          lockIndex: p.progress.lockIndex,
+          phase: null,
+          nextAt: null,
+          vaultSolved: false,
+          usedAbilities: [],
+        },
+      });
+    } else if (m && !m.coop) {
+      ({ winners, leaders } = await resolveOpenMatches(c, [p.matchId]));
+    }
+  }
+  if (p.side) {
+    const episode = await loadEpisode(from).catch(() => null);
+    await grantEpisodeCards(
+      c,
+      winners,
+      {
+        leaders,
+        episode,
+        level: extra.level,
+        seasonEpisodes: extra.seasonEpisodes,
+        episodeId: from,
+      },
+      [teamId],
+    );
+  }
+  await updateDoc(playerRef(c, teamId), freshEpisodeFields(target, c.session.episodeId, p));
+  return true;
+}
+
+/**
+ * Libera uma fase para o grupo de duplas que está em `episode` (fora do episódio da turma).
+ * Cadeados: cada dupla entra contra a máquina (ou forma a Aliança, no Ep. 5).
+ * Cofre: vantagem de quem está na frente (RN-18). Fim: resultado pela barra, carta e selos.
+ */
+export async function setGroupPhase(
+  c: Ctx,
+  episode: Episode,
+  teamIds: string[],
+  phase: Phase,
+  extra: Extra,
+): Promise<void> {
+  const players = (await Promise.all(teamIds.map((t) => read<PlayerDoc>(playerRef(c, t))))).filter(
+    (p): p is PlayerDoc => !!p,
+  );
+  const matchIds = players.map((p) => p.matchId).filter((m): m is string => !!m);
+
+  if (phase === 'locks') {
+    if (episode.alliance) {
+      await formAlliance(
+        c,
+        players.filter((p) => !p.matchId).map((p) => p.teamId),
+      );
+    } else {
+      const batch = writeBatch(db());
+      const sides = [...players];
+      for (const p of players) {
+        if (p.matchId) continue;
+        const side = p.side ?? balancedSide(sides);
+        const i = sides.findIndex((x) => x.teamId === p.teamId);
+        sides[i] = { ...p, side };
+        const id = machineMatchIdFor(p.teamId, episode.id, c.session.episodeId);
+        batch.set(matchRef(c, id), {
+          ...newMatchDoc(
+            side === 'red' ? p.teamId : null,
+            side === 'blue' ? p.teamId : null,
+            other(side),
+          ),
+          episodeId: episode.id,
+        });
+        batch.update(playerRef(c, p.teamId), { matchId: id, side, mode: 'maquina' });
+      }
+      await batch.commit();
+    }
+  }
+  if (phase === 'vault' && matchIds.length) await markVaultLeaders(c, matchIds);
+  if (phase === 'end') {
+    const { winners, leaders } = matchIds.length
+      ? await resolveOpenMatches(c, matchIds)
+      : { winners: {}, leaders: {} };
+    await grantEpisodeCards(
+      c,
+      winners,
+      {
+        leaders,
+        episode,
+        level: extra.level,
+        seasonEpisodes: extra.seasonEpisodes,
+        episodeId: episode.id,
+      },
+      teamIds,
+    );
+  }
+  const batch = writeBatch(db());
+  for (const t of teamIds) batch.update(playerRef(c, t), { phaseOverride: phase });
+  await batch.commit();
+}
+
+/** A Narradora falou a pista do episódio do grupo em voz alta: libera quem esperava (RN-45). */
+export async function markGroupHeard(c: Ctx, teamIds: string[]): Promise<void> {
+  const batch = writeBatch(db());
+  for (const t of teamIds) batch.update(playerRef(c, t), { 'progress.heardTransmission': true });
+  await batch.commit();
+}

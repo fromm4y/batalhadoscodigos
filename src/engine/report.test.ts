@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { attemptsCsv, challengeStats, episodeReport, teamLabels, type Attempt } from './report';
+import {
+  attemptsCsv,
+  challengeStats,
+  episodeReport,
+  splitSessionByEpisode,
+  teamLabels,
+  type Attempt,
+} from './report';
 
 const a = (
   teamId: string,
@@ -83,5 +90,46 @@ describe('relatório da turma (SPEC-02 F)', () => {
       B: 'Dupla 01',
       R: 'Dupla 02',
     });
+  });
+});
+
+describe('sessão com duplas em episódios diferentes (30/11)', () => {
+  it('separa tentativas, duplas, confrontos e ajudas por episódio', () => {
+    const split = splitSessionByEpisode({
+      episodeId: 'ep1',
+      attempts: [a('R', 'red-lock1', true), { ...a('B', 'red-lock1', false), episodeId: 'ep2' }],
+      players: [
+        { teamId: 'R', side: 'red' },
+        { teamId: 'B', side: 'blue', episodeOverride: 'ep2' },
+      ],
+      matches: [{ winner: 'red' }, { winner: null, episodeId: 'ep2' }],
+      help: [
+        { teamId: 'B', challengeKey: 'red-lock1' },
+        { teamId: 'R', challengeKey: 'red-lock2' },
+      ],
+    });
+    expect([...split.keys()].sort()).toEqual(['ep1', 'ep2']);
+    expect(split.get('ep1')).toMatchObject({
+      attempts: [{ teamId: 'R' }],
+      players: [{ teamId: 'R' }],
+      matches: [{ winner: 'red' }],
+      helpByKey: { 'red-lock2': 1 },
+    });
+    expect(split.get('ep2')).toMatchObject({
+      attempts: [{ teamId: 'B' }],
+      players: [{ teamId: 'B' }],
+      helpByKey: { 'red-lock1': 1 },
+    });
+  });
+
+  it('a dupla que passou de episódio conta no anterior pelas tentativas', () => {
+    const r = episodeReport({
+      episodeId: 'ep1',
+      sessions: 1,
+      attempts: [a('X', 'red-lock1', true)],
+      players: [],
+      matches: [],
+    });
+    expect(r.teams).toBe(1);
   });
 });
