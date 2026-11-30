@@ -10,6 +10,8 @@ import {
   groupPhase,
   inOtherEpisode,
   machineMatchIdFor,
+  promotionPlan,
+  withEpisode,
 } from './episodeSwitch';
 
 const progress = (over: Partial<PlayerDoc['progress']> = {}) =>
@@ -33,10 +35,11 @@ describe('trocar de episódio na mesma sessão (30/11)', () => {
   });
 
   it('ids do robô e do bônus da 1ª dupla separados por episódio', () => {
-    expect(machineMatchIdFor('t1', 'ep1', 'ep1')).toBe('maq_t1');
-    expect(machineMatchIdFor('t1', 'ep2', 'ep1')).toBe('maq_t1_ep2');
-    expect(firstLockId(0, 'ep1', 'ep1')).toBe('lock1');
-    expect(firstLockId(2, 'ep2', 'ep1')).toBe('ep2-lock3');
+    expect(machineMatchIdFor('t1', 'ep2')).toBe('maq_t1_ep2');
+    expect(withEpisode('pvp_a_b', 'ep2')).toBe('pvp_a_b_ep2');
+    expect(withEpisode('pvp_a_b_ep2', 'ep2')).toBe('pvp_a_b_ep2');
+    expect(firstLockId(0, 'ep1')).toBe('ep1-lock1');
+    expect(firstLockId(2, 'ep2')).toBe('ep2-lock3');
   });
 
   it('episódio novo recomeça tudo, menos pontos do dia e o alarme', () => {
@@ -82,5 +85,37 @@ describe('trocar de episódio na mesma sessão (30/11)', () => {
       { side: null, progress: progress({ vaultSolvedAt: {} as never }) },
     ]);
     expect(done).toHaveLength(1);
+  });
+
+  it('turma toda em outro episódio: a sessão vira esse episódio (fase mais atrasada)', () => {
+    expect(
+      promotionPlan(
+        [
+          { teamId: 'a', episodeOverride: 'ep3', phaseOverride: 'locks' },
+          { teamId: 'b', episodeOverride: 'ep3', phaseOverride: 'planning' },
+        ],
+        'ep2',
+      ),
+    ).toEqual({ episodeId: 'ep3', phase: 'planning', overrides: { a: 'locks', b: null } });
+    // ainda tem dupla no episódio da sessão, ou duplas em episódios diferentes
+    expect(
+      promotionPlan(
+        [
+          { teamId: 'a', episodeOverride: 'ep3', phaseOverride: 'locks' },
+          { teamId: 'b', episodeOverride: null, phaseOverride: null },
+        ],
+        'ep2',
+      ),
+    ).toBeNull();
+    expect(
+      promotionPlan(
+        [
+          { teamId: 'a', episodeOverride: 'ep3', phaseOverride: 'locks' },
+          { teamId: 'b', episodeOverride: 'ep4', phaseOverride: 'locks' },
+        ],
+        'ep2',
+      ),
+    ).toBeNull();
+    expect(promotionPlan([], 'ep2')).toBeNull();
   });
 });

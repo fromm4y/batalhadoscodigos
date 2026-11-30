@@ -202,4 +202,29 @@ describe('trocar de episódio na mesma sessão (30/11)', () => {
     await assertFails(updateDoc(pRef(asTeam('b'), 'b'), { matchId: 'maq_a_ep2' }));
     await assertSucceeds(setDoc(mRef(asAna(), 'maq_b_ep3'), { ...machine('b'), episodeId: 'ep3' }));
   });
+
+  it('a turma toda mudou: a dona troca o episódio da sessão (e marca os confrontos antigos)', async () => {
+    const sRef = (db: Firestore) => doc(db, 'sessions', 's1');
+    await assertSucceeds(
+      updateDoc(sRef(asAna()), {
+        episodeId: 'ep3',
+        alsoPlayed: ['ep1'],
+        phase: 'planning',
+        matchesFormed: false,
+        museumEvent: { status: 'idle', startedAt: null, triggeredBy: null },
+        'history.previously': null,
+      }),
+    );
+    await assertFails(updateDoc(sRef(asAna()), { episodeId: 'qualquer' }));
+    await assertFails(updateDoc(sRef(asTeam('a')), { episodeId: 'ep4' }));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'sessions', 's1', 'matches', 'pvp_a_b'), {
+        ...machine('a'),
+        episodeId: null,
+      });
+    });
+    const m = (db: Firestore) => doc(db, 'sessions', 's1', 'matches', 'pvp_a_b');
+    await assertSucceeds(updateDoc(m(asAna()), { episodeId: 'ep1' }));
+    await assertFails(updateDoc(m(asTeam('a')), { episodeId: 'ep2' }));
+  });
 });

@@ -18,15 +18,22 @@ export function inOtherEpisode(p: P | null | undefined, sessionEpisodeId: string
   return effectiveEpisode(p, sessionEpisodeId) !== sessionEpisodeId;
 }
 
-/** Confronto contra a máquina: `maq_{dupla}` no episódio da turma, `maq_{dupla}_{ep}` nos outros. */
-export function machineMatchIdFor(teamId: string, episodeId: string, sessionEpisodeId: string) {
-  return episodeId === sessionEpisodeId ? `maq_${teamId}` : `maq_${teamId}_${episodeId}`;
+/**
+ * Confronto contra a máquina: sempre `maq_{dupla}_{ep}` (30/11). Assim a sessão pode trocar de
+ * episódio sem esbarrar no confronto do episódio anterior.
+ */
+export function machineMatchIdFor(teamId: string, episodeId: string) {
+  return `maq_${teamId}_${episodeId}`;
 }
 
-/** Bônus da 1ª dupla a abrir o cadeado: cada episódio tem a sua corrida. */
-export function firstLockId(index: number, episodeId: string, sessionEpisodeId: string) {
-  const n = `lock${index + 1}`;
-  return episodeId === sessionEpisodeId ? n : `${episodeId}-${n}`;
+/** Id de confronto formado pela Narradora, com o episódio no fim (`pvp_a_b_ep2`). */
+export function withEpisode(matchId: string, episodeId: string) {
+  return matchId.endsWith(`_${episodeId}`) ? matchId : `${matchId}_${episodeId}`;
+}
+
+/** Bônus da 1ª dupla a abrir o cadeado: cada episódio tem a sua corrida (`ep2-lock1`). */
+export function firstLockId(index: number, episodeId: string) {
+  return `${episodeId}-lock${index + 1}`;
 }
 
 /**
@@ -103,4 +110,30 @@ export function balancedSide(players: readonly Pick<PlayerDoc, 'side'>[]): Side 
 /** Duplas que já terminaram o episódio (abriram o Cofre): candidatas a passar para o próximo. */
 export function finishedTeams<T extends Pick<PlayerDoc, 'progress' | 'side'>>(players: T[]): T[] {
   return players.filter((p) => !!p.side && !!p.progress.vaultSolvedAt);
+}
+
+const PHASE_ORDER: Phase[] = ['lobby', 'planning', 'locks', 'vault', 'end'];
+
+/**
+ * A turma toda está num episódio diferente do da sessão: a sessão passa a ser desse episódio
+ * (30/11). A fase da sessão é a mais atrasada do grupo; quem está em outra fase fica com a
+ * própria (`phaseOverride`). `null` se ainda há duplas no episódio da sessão ou em vários.
+ */
+export function promotionPlan(
+  players: readonly (Pick<PlayerDoc, 'episodeOverride' | 'phaseOverride'> & { teamId: string })[],
+  sessionEpisodeId: string,
+): { episodeId: string; phase: Phase; overrides: Record<string, Phase | null> } | null {
+  if (!players.length) return null;
+  const eps = new Set(players.map((p) => effectiveEpisode(p, sessionEpisodeId)));
+  if (eps.size !== 1) return null;
+  const episodeId = [...eps][0]!;
+  if (episodeId === sessionEpisodeId) return null;
+  const phaseOf = (p: Pick<PlayerDoc, 'phaseOverride'>) => p.phaseOverride ?? 'planning';
+  const phase = players
+    .map(phaseOf)
+    .reduce((a, b) => (PHASE_ORDER.indexOf(b) < PHASE_ORDER.indexOf(a) ? b : a));
+  const overrides = Object.fromEntries(
+    players.map((p) => [p.teamId, phaseOf(p) === phase ? null : phaseOf(p)]),
+  );
+  return { episodeId, phase, overrides };
 }

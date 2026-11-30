@@ -25,7 +25,9 @@ import type { Level, MatchDoc, PlayerDoc, SessionDoc } from '@/types/domain';
 import { InstructorLayout } from '../InstructorLayout';
 import { isOnline } from '../presence';
 import { SessionControls } from './SessionControls';
-import { EpisodeGroupsPanel } from './EpisodeGroupsPanel';
+import { ClassEpisodePanel } from './ClassEpisodePanel';
+import { GroupPanel } from './GroupPanel';
+import { groupByEpisode, inOtherEpisode } from '@/engine/episodeSwitch';
 import { epLabel } from './epLabel';
 
 const PHASE_LABEL = {
@@ -121,6 +123,153 @@ export function SessionPage() {
     }
   }
 
+  const level = cls.data?.level ?? null;
+  const ctx = { sessionId, session: s, uid: profile.uid };
+  // 30/11: duplas em outro episódio → tela dividida (metade da turma, metade do grupo)
+  const groups = groupByEpisode(
+    players.data,
+    s.episodeId,
+    SEASON.map((e) => e.id),
+  ).filter((g) => g.episodeId !== s.episodeId);
+  const split = groups.length > 0;
+  const classJoined = joined.filter(({ p }) => !inOtherEpisode(p, s.episodeId));
+  const matchesOf = (ep: string) => matches.data.filter((m) => (m.episodeId ?? s.episodeId) === ep);
+
+  const teamsPanel = (list: typeof joined, caption: string) => (
+    <ComicPanel caption={caption} tone="graphite" className="pt-8">
+      {list.length === 0 ? (
+        <p className="font-type text-mist">
+          {joined.length === 0
+            ? 'Ninguém entrou ainda. Mostre o código no projetor!'
+            : 'Nenhuma dupla aqui agora.'}
+        </p>
+      ) : (
+        <ul
+          className={cn(
+            'grid grid-cols-1 gap-3 sm:grid-cols-2',
+            split ? 'lg:grid-cols-1 2xl:grid-cols-2' : 'xl:grid-cols-1 2xl:grid-cols-2',
+          )}
+        >
+          {list.map(({ p, t }) => {
+            const online = isOnline(p.connected, p.lastSeenAt?.toMillis() ?? null, now);
+            const flags = teamFlags(p, matches.data, episodeOf(p), level, s, now);
+            return (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => mine && setSelected(t.id)}
+                  title={mine ? 'Ações desta dupla' : undefined}
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-md border-2 border-graphite-light bg-night/60 p-2 text-left hover:border-brass"
+                >
+                  <Avatar avatar={t.avatar} className="h-14 w-12" decorative />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-heist text-xl leading-none tracking-wider">
+                      {t.cityName}
+                      {t.firstNames?.length ? (
+                        <span className="ml-2 font-type text-xs tracking-normal text-mist">
+                          {formatFirstNames(t.firstNames)}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-sm text-mist">
+                      {p.side === 'red'
+                        ? '🎭 Bando'
+                        : p.side === 'blue'
+                          ? '⚓ Piratas'
+                          : 'sem lado'}
+                      {' · '}
+                      {p.progress.vaultSolvedAt ? 'Cofre ✔' : `${p.progress.lockIndex}/3 cadeados`}
+                      {' · '}
+                      {p.episodePoints} pts
+                      {p.episodeOverride && (
+                        <span className="ml-1 font-bold text-brass">
+                          · 📺 {epLabel(p.episodeOverride).split(' — ')[0]}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      'border-2 border-ink px-2 pt-0.5 font-heist text-base tracking-wider',
+                      online ? 'bg-success text-ink' : 'bg-graphite-light text-mist',
+                    )}
+                  >
+                    {online ? '● on-line' : '○ desconectada'}
+                  </span>
+                </button>
+                {flags.length > 0 && (
+                  <p className="mt-1 flex flex-wrap gap-1">
+                    {flags.map((f) => (
+                      <span
+                        key={f}
+                        className="rounded-sm bg-alert/25 px-1.5 font-type text-xs text-paper"
+                      >
+                        {f}
+                      </span>
+                    ))}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </ComicPanel>
+  );
+
+  const codePanel = (
+    <ComicPanel
+      caption={finished ? 'Sessão encerrada' : 'Código da sessão'}
+      tone={finished ? 'graphite' : 'red'}
+      glow={finished ? 'none' : 'red'}
+      className="pt-8 text-center"
+    >
+      <p
+        className={cn(
+          'font-heist text-[7rem] leading-none tracking-[0.2em]',
+          finished ? 'text-mist line-through' : 'text-paper',
+        )}
+      >
+        {s.code}
+      </p>
+      <p className="font-type">
+        {episode ? `Ep. ${episode.number} — ${episode.title}` : s.episodeId} · fase:{' '}
+        {PHASE_LABEL[s.phase]}
+      </p>
+      {!finished && <ExpiryNote ms={s.expiresAt.toMillis() - now} />}
+    </ComicPanel>
+  );
+  const sessionButtons = !finished && mine && (
+    <div className="flex flex-col gap-3">
+      <ComicButton
+        variant="brass"
+        size="lg"
+        icon="📽️"
+        onClick={() => window.open(`/projetor/${sessionId}`, '_blank')}
+      >
+        Abrir tela do projetor
+      </ComicButton>
+      <ComicButton variant="graphite" icon="⏹" onClick={() => setConfirmEnd(true)}>
+        Encerrar sessão
+      </ComicButton>
+    </div>
+  );
+  const classControls = !finished && mine && (
+    <>
+      <SessionControls sessionId={sessionId} session={s} level={level} players={players.data} />
+      <ClassEpisodePanel ctx={ctx} session={s} level={level} players={players.data} />
+    </>
+  );
+  const rankingPanel = (
+    <ComicPanel caption="Ranking da turma" tone="graphite" className="pt-8">
+      <SessionHighlight teams={teams.data} players={players.data} className="mb-4" />
+      <RankingPodium teams={teams.data} maxRest={10} />
+    </ComicPanel>
+  );
+  const eventPanel = !finished && mine && (
+    <EventFreezePanel sessionId={sessionId} session={s} episode={epContent} />
+  );
+
   return (
     <InstructorLayout title={`Sessão · ${cls.data?.name ?? ''}`} wide>
       {error && (
@@ -131,167 +280,80 @@ export function SessionPage() {
           {error}
         </p>
       )}
-      {/* 30/11: comando (esq.) · ao vivo (meio) · turma (dir.); no tablet a 3ª coluna desce */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[1fr_1.25fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <ComicPanel
-            caption={finished ? 'Sessão encerrada' : 'Código da sessão'}
-            tone={finished ? 'graphite' : 'red'}
-            glow={finished ? 'none' : 'red'}
-            className="pt-8 text-center"
-          >
-            <p
-              className={cn(
-                'font-heist text-[7rem] leading-none tracking-[0.2em]',
-                finished ? 'text-mist line-through' : 'text-paper',
-              )}
-            >
-              {s.code}
-            </p>
-            <p className="font-type">
-              {episode ? `Ep. ${episode.number} — ${episode.title}` : s.episodeId} · fase:{' '}
-              {PHASE_LABEL[s.phase]}
-            </p>
-            {!finished && <ExpiryNote ms={s.expiresAt.toMillis() - now} />}
-          </ComicPanel>
-          {!finished && mine && (
-            <div className="flex flex-col gap-3">
-              <ComicButton
-                variant="brass"
-                size="lg"
-                icon="📽️"
-                onClick={() => window.open(`/projetor/${sessionId}`, '_blank')}
-              >
-                Abrir tela do projetor
-              </ComicButton>
-              <ComicButton variant="graphite" icon="⏹" onClick={() => setConfirmEnd(true)}>
-                Encerrar sessão
-              </ComicButton>
-            </div>
-          )}
-          {!finished && mine && (
-            <>
-              <SessionControls
-                sessionId={sessionId}
-                session={s}
-                level={cls.data?.level ?? null}
-                players={players.data}
+      {split ? (
+        /* 30/11: tela dividida — sessão (esq.) · turma | grupo(s) em outro episódio */
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)]">
+          <div className="order-2 flex min-w-0 flex-col gap-6 xl:order-1">
+            {codePanel}
+            {sessionButtons}
+            {mine && <HelpPanel sessionId={sessionId} teams={teams.data} />}
+            {eventPanel}
+            {rankingPanel}
+            {mine && <FeedPanel sessionId={sessionId} />}
+          </div>
+          <div className="order-1 grid min-w-0 grid-cols-1 content-start gap-6 lg:grid-cols-2 xl:order-2">
+            <section aria-label="Episódio da turma" className="flex min-w-0 flex-col gap-6">
+              <HalfHeader
+                tone="class"
+                title={episode ? `Ep. ${episode.number} — ${episode.title}` : s.episodeId}
+                subtitle={`A turma · ${classJoined.length} dupla(s) · fase: ${PHASE_LABEL[s.phase]}`}
               />
-              <EpisodeGroupsPanel
-                ctx={{ sessionId, session: s, uid: profile.uid }}
-                session={s}
-                level={cls.data?.level ?? null}
-                players={players.data}
-                teams={teams.data}
-              />
-            </>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-6">
-          {mine && <HelpPanel sessionId={sessionId} teams={teams.data} />}
-          <ComicPanel
-            caption={`Duplas na sessão · ${onlineCount} conectadas`}
-            tone="graphite"
-            className="pt-8"
-          >
-            {joined.length === 0 ? (
-              <p className="font-type text-mist">
-                Ninguém entrou ainda. Mostre o código no projetor!
-              </p>
-            ) : (
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-                {joined.map(({ p, t }) => {
-                  const online = isOnline(p.connected, p.lastSeenAt?.toMillis() ?? null, now);
-                  const flags = teamFlags(
-                    p,
-                    matches.data,
-                    episodeOf(p),
-                    cls.data?.level ?? null,
-                    s,
-                    now,
-                  );
-                  return (
-                    <li key={t.id}>
-                      <button
-                        type="button"
-                        onClick={() => mine && setSelected(t.id)}
-                        title={mine ? 'Ações desta dupla' : undefined}
-                        className="flex w-full cursor-pointer items-center gap-3 rounded-md border-2 border-graphite-light bg-night/60 p-2 text-left hover:border-brass"
-                      >
-                        <Avatar avatar={t.avatar} className="h-14 w-12" decorative />
-                        <div className="flex-1">
-                          <p className="font-heist text-xl leading-none tracking-wider">
-                            {t.cityName}
-                            {t.firstNames?.length ? (
-                              <span className="ml-2 font-type text-xs tracking-normal text-mist">
-                                {formatFirstNames(t.firstNames)}
-                              </span>
-                            ) : null}
-                          </p>
-                          <p className="text-sm text-mist">
-                            {p.side === 'red'
-                              ? '🎭 Bando'
-                              : p.side === 'blue'
-                                ? '⚓ Piratas'
-                                : 'sem lado'}
-                            {' · '}
-                            {p.progress.vaultSolvedAt
-                              ? 'Cofre ✔'
-                              : `${p.progress.lockIndex}/3 cadeados`}
-                            {' · '}
-                            {p.episodePoints} pts
-                            {p.episodeOverride && (
-                              <span className="ml-1 font-bold text-brass">
-                                · 📺 {epLabel(p.episodeOverride).split(' — ')[0]}
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                        <span
-                          className={cn(
-                            'border-2 border-ink px-2 pt-0.5 font-heist text-base tracking-wider',
-                            online ? 'bg-success text-ink' : 'bg-graphite-light text-mist',
-                          )}
-                        >
-                          {online ? '● on-line' : '○ desconectada'}
-                        </span>
-                      </button>
-                      {flags.length > 0 && (
-                        <p className="mt-1 flex flex-wrap gap-1">
-                          {flags.map((f) => (
-                            <span
-                              key={f}
-                              className="rounded-sm bg-alert/25 px-1.5 font-type text-xs text-paper"
-                            >
-                              {f}
-                            </span>
-                          ))}
-                        </p>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </ComicPanel>
-          <MatchesPanel matches={matches.data} teams={teams.data} />
-          {mine && <FeedPanel sessionId={sessionId} />}
-        </div>
-
-        <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
-          <ComicPanel caption="Ranking da turma" tone="graphite" className="pt-8">
-            <SessionHighlight teams={teams.data} players={players.data} className="mb-4" />
-            <RankingPodium teams={teams.data} maxRest={10} />
-          </ComicPanel>
-          <div className="flex min-w-0 flex-col gap-6">
-            {!finished && mine && (
-              <EventFreezePanel sessionId={sessionId} session={s} episode={epContent} />
-            )}
-            <ScriptPanel episode={epContent} level={cls.data?.level ?? null} />
+              {classControls}
+              {teamsPanel(classJoined, `Duplas da turma · ${classJoined.length}`)}
+              <MatchesPanel matches={matchesOf(s.episodeId)} teams={teams.data} />
+              <ScriptPanel episode={epContent} level={level} />
+            </section>
+            <section aria-label="Grupos em outro episódio" className="flex min-w-0 flex-col gap-6">
+              {groups.map((g) => {
+                const list = joined.filter(({ p }) => g.players.some((x) => x.teamId === p.teamId));
+                return (
+                  <div key={g.episodeId} className="flex flex-col gap-6">
+                    <HalfHeader
+                      tone="group"
+                      title={epLabel(g.episodeId)}
+                      subtitle={`Grupo · ${g.players.length} dupla(s) que avançaram`}
+                    />
+                    {!finished && mine && (
+                      <GroupPanel
+                        ctx={ctx}
+                        session={s}
+                        level={level}
+                        episode={otherEps[g.episodeId] ?? null}
+                        players={g.players}
+                        teams={teams.data}
+                      />
+                    )}
+                    {teamsPanel(list, `Duplas do grupo · ${list.length}`)}
+                    <MatchesPanel matches={matchesOf(g.episodeId)} teams={teams.data} />
+                  </div>
+                );
+              })}
+            </section>
           </div>
         </div>
-      </div>
+      ) : (
+        /* 30/11: comando (esq.) · ao vivo (meio) · turma (dir.); no tablet a 3ª coluna desce */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[1fr_1.25fr_1fr]">
+          <div className="flex min-w-0 flex-col gap-6">
+            {codePanel}
+            {sessionButtons}
+            {classControls}
+          </div>
+          <div className="flex min-w-0 flex-col gap-6">
+            {mine && <HelpPanel sessionId={sessionId} teams={teams.data} />}
+            {teamsPanel(joined, `Duplas na sessão · ${onlineCount} conectadas`)}
+            <MatchesPanel matches={matchesOf(s.episodeId)} teams={teams.data} />
+            {mine && <FeedPanel sessionId={sessionId} />}
+          </div>
+          <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
+            {rankingPanel}
+            <div className="flex min-w-0 flex-col gap-6">
+              {eventPanel}
+              <ScriptPanel episode={epContent} level={level} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {selected &&
         (() => {
@@ -369,7 +431,9 @@ function teamFlags(
       st.kind === 'challenge' &&
       needsTransmission(resolveChallenge(ep, p.side, level, st.slot, st.step))
     ) {
-      flags.push('🎧 aguardando transmissão');
+      flags.push(
+        p.episodeOverride ? '🎧 aguardando a pista do grupo' : '🎧 aguardando transmissão',
+      );
     }
   }
   if (p.helpUsed) flags.push('🙋 pediu ajuda');
@@ -391,5 +455,33 @@ function ExpiryNote({ ms }: { ms: number }) {
         ? `⏳ A sessão vence em ${text}! Depois disso, abra outra com "Continuar de onde pararam".`
         : `⏳ A sessão vence em ${text}.`}
     </p>
+  );
+}
+
+/** 30/11: cabeçalho de cada metade da tela dividida (turma em vermelho, grupo em latão). */
+function HalfHeader({
+  tone,
+  title,
+  subtitle,
+}: {
+  tone: 'class' | 'group';
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <header
+      className={cn(
+        'rounded-sm border-[3px] px-4 py-3',
+        tone === 'class'
+          ? 'border-bando bg-bando/15 glow-red'
+          : 'border-brass bg-brass/15 glow-brass',
+      )}
+    >
+      <p className="font-type text-xs uppercase text-mist">
+        {tone === 'class' ? '🎬 Episódio da turma' : '📺 Outro episódio'}
+      </p>
+      <h2 className="font-heist text-3xl leading-none tracking-wider text-paper">{title}</h2>
+      <p className="mt-1 font-type text-sm text-mist">{subtitle}</p>
+    </header>
   );
 }

@@ -170,6 +170,8 @@ export type SessionDoc = {
   resumeFrom?: string | null;
   /** histórico da turma quando a sessão abriu (Álbum e "Anteriormente") */
   history?: { played: string[]; previously: PreviousSummary | null };
+  /** 30/11: episódios que a turma jogou nesta sessão antes de ela trocar de episódio */
+  alsoPlayed?: string[];
 };
 
 /** Estado da dupla nesta sessão (SPEC 6.1). Campos de jogo detalhados nas próximas etapas. */

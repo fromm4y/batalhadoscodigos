@@ -26,7 +26,7 @@ import {
   coopEndAwards,
   newCoopState,
 } from '@/engine/coop';
-import { effectiveEpisode, inOtherEpisode } from '@/engine/episodeSwitch';
+import { effectiveEpisode, inOtherEpisode, withEpisode } from '@/engine/episodeSwitch';
 import { formMatches, leader, resolveByBar } from '@/engine/match';
 import { applyDelta, POINTS } from '@/engine/scoring';
 import { newMatchDoc } from '@/features/game/actions';
@@ -80,11 +80,13 @@ export async function formSessionMatches(c: Ctx): Promise<{ matches: number; bon
     players.map((p) => ({ teamId: p.teamId, side: p.side, mode: p.mode ?? null })),
   );
   const batch = writeBatch(db);
-  for (const m of formation.matches) {
-    batch.set(
-      doc(db, 'sessions', c.sessionId, 'matches', m.id),
-      newMatchDoc(m.redTeamId, m.blueTeamId, m.machineSide),
-    );
+  for (const plain of formation.matches) {
+    // 30/11: id e campo com o episódio (a sessão pode trocar de episódio no meio da aula)
+    const m = { ...plain, id: withEpisode(plain.id, c.session.episodeId) };
+    batch.set(doc(db, 'sessions', c.sessionId, 'matches', m.id), {
+      ...newMatchDoc(m.redTeamId, m.blueTeamId, m.machineSide),
+      episodeId: c.session.episodeId,
+    });
     for (const [teamId, side] of [
       [m.redTeamId, 'red'],
       [m.blueTeamId, 'blue'],
@@ -118,7 +120,11 @@ export async function formSessionMatches(c: Ctx): Promise<{ matches: number; bon
  * Ep. 5 (RN-C1/C2): "Formar a Aliança". Um único confronto `coop` (turma × máquina) com todas as
  * duplas; cada dupla vai para o lado da turma. Quem chegar depois entra sozinha (`joinAlliance`).
  */
-export async function formAlliance(c: Ctx, onlyTeams?: string[]): Promise<{ teams: number }> {
+export async function formAlliance(
+  c: Ctx,
+  onlyTeams?: string[],
+  episodeId: string = c.session.episodeId,
+): Promise<{ teams: number }> {
   const { db } = getFirebase();
   const playersSnap = await getDocs(collection(db, 'sessions', c.sessionId, 'players'));
   // 30/11: `onlyTeams` = um grupo que está em outro episódio (a Aliança é só dele)
@@ -135,7 +141,11 @@ export async function formAlliance(c: Ctx, onlyTeams?: string[]): Promise<{ team
       const coop = cur.coop ?? newCoopState();
       tx.update(ref, { coop: { ...coop, teams: [...new Set([...coop.teams, ...teams])] } });
     } else {
-      tx.set(ref, { ...newMatchDoc(null, null, COOP_MACHINE_SIDE), coop: newCoopState(teams) });
+      tx.set(ref, {
+        ...newMatchDoc(null, null, COOP_MACHINE_SIDE),
+        coop: newCoopState(teams),
+        episodeId,
+      });
     }
     for (const teamId of teams)
       tx.update(doc(db, 'sessions', c.sessionId, 'players', teamId), {

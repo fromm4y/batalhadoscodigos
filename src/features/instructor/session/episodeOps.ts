@@ -3,8 +3,13 @@
  * terminou para outro episódio e libera as fases desse grupo (RN-05: nada abre sozinho).
  */
 import {
+  arrayUnion,
+  collection,
   doc,
   getDocFromServer,
+  getDocsFromServer,
+  serverTimestamp,
+  Timestamp,
   updateDoc,
   writeBatch,
   type DocumentReference,
@@ -16,7 +21,9 @@ import {
   effectiveEpisode,
   freshEpisodeFields,
   machineMatchIdFor,
+  promotionPlan,
 } from '@/engine/episodeSwitch';
+import { pickAutoEventAt } from '@/engine/museumEvent';
 import { newMatchDoc } from '@/features/game/actions';
 import { getFirebase } from '@/lib/firebase';
 import type { Level, MatchDoc, Phase, PlayerDoc, Side } from '@/types/domain';
@@ -120,6 +127,7 @@ export async function setGroupPhase(
       await formAlliance(
         c,
         players.filter((p) => !p.matchId).map((p) => p.teamId),
+        episode.id,
       );
     } else {
       const batch = writeBatch(db());
@@ -129,7 +137,7 @@ export async function setGroupPhase(
         const side = p.side ?? balancedSide(sides);
         const i = sides.findIndex((x) => x.teamId === p.teamId);
         sides[i] = { ...p, side };
-        const id = machineMatchIdFor(p.teamId, episode.id, c.session.episodeId);
+        const id = machineMatchIdFor(p.teamId, episode.id);
         batch.set(matchRef(c, id), {
           ...newMatchDoc(
             side === 'red' ? p.teamId : null,
@@ -171,4 +179,68 @@ export async function markGroupHeard(c: Ctx, teamIds: string[]): Promise<void> {
   const batch = writeBatch(db());
   for (const t of teamIds) batch.update(playerRef(c, t), { 'progress.heardTransmission': true });
   await batch.commit();
+}
+
+/**
+ * A turma toda está em outro episódio: a sessão inteira passa a ser dele (30/11). Fases,
+ * transmissão, alarme do museu (que pode acontecer de novo no episódio novo) e botões do painel
+ * seguem o episódio novo. Os confrontos antigos ficam marcados com o episódio deles (relatório).
+ * Devolve o episódio novo, ou `null` se ainda há duplas no episódio da sessão.
+ */
+export async function promoteIfWholeClass(c: Ctx): Promise<string | null> {
+  const fb = db();
+  const playersSnap = await getDocsFromServer(collection(fb, 'sessions', c.sessionId, 'players'));
+  const players = playersSnap.docs.map((d) => d.data() as PlayerDoc);
+  const plan = promotionPlan(players, c.session.episodeId);
+  if (!plan) return null;
+  const old = c.session.episodeId;
+  const matches = await getDocsFromServer(collection(fb, 'sessions', c.sessionId, 'matches'));
+  const batch = writeBatch(fb);
+  for (const m of matches.docs)
+    if (!(m.data() as MatchDoc).episodeId) batch.update(m.ref, { episodeId: old });
+  for (const p of players)
+    batch.update(playerRef(c, p.teamId), {
+      episodeOverride: null,
+      phaseOverride: plan.overrides[p.teamId] ?? null,
+      'progress.eventResult': 'pending',
+    });
+  batch.update(doc(fb, 'sessions', c.sessionId), {
+    episodeId: plan.episodeId,
+    alsoPlayed: arrayUnion(old),
+    phase: plan.phase,
+    phaseStartedAt: serverTimestamp(),
+    matchesFormed: players.some((p) => !!p.matchId),
+    transmission: { active: false, id: '', startedAt: null },
+    museumEvent: { status: 'idle', startedAt: null, triggeredBy: null },
+    autoEventAt: plan.phase === 'locks' ? Timestamp.fromMillis(pickAutoEventAt(Date.now())) : null,
+    'history.previously': null,
+  });
+  await batch.commit();
+  return plan.episodeId;
+}
+
+/** Passa a turma inteira para `target` (fecha o episódio de cada dupla) e a sessão vira dele. */
+export async function moveWholeClass(c: Ctx, target: string, extra: Extra): Promise<void> {
+  const fb = db();
+  const playersSnap = await getDocsFromServer(collection(fb, 'sessions', c.sessionId, 'players'));
+  for (const d of playersSnap.docs) {
+    const p = d.data() as PlayerDoc;
+    if (effectiveEpisode(p, c.session.episodeId) !== target)
+      await moveTeamToEpisode(c, p.teamId, target, extra);
+  }
+  await promoteIfWholeClass(c);
+}
+
+/**
+ * Passa as duplas para `target`, uma por vez. Se com isso a turma inteira ficou no mesmo
+ * episódio, a sessão vira dele. Devolve o episódio da sessão depois (ou `null` se não mudou).
+ */
+export async function moveTeams(
+  c: Ctx,
+  teamIds: string[],
+  target: string,
+  extra: Extra,
+): Promise<string | null> {
+  for (const t of teamIds) await moveTeamToEpisode(c, t, target, extra);
+  return promoteIfWholeClass(c);
 }

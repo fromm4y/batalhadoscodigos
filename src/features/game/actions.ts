@@ -71,7 +71,6 @@ export type GameCtx = {
   /** episódio da turma (sem o campo = o mesmo de `episodeId`) */
   sessionEpisodeId?: string;
 };
-const sessionEp = (c: GameCtx) => c.sessionEpisodeId ?? c.episodeId;
 
 const refs = (db: Firestore, c: GameCtx) => ({
   team: doc(db, 'classes', c.classId, 'teams', c.teamId),
@@ -225,13 +224,7 @@ export async function openLock(
   keys: string[],
 ): Promise<{ first: boolean; ability: AbilityId | null; blocked: boolean; combo: boolean }> {
   const { db } = getFirebase('student');
-  const firstRef = doc(
-    db,
-    'sessions',
-    c.sessionId,
-    'firsts',
-    firstLockId(index, c.episodeId, sessionEp(c)),
-  );
+  const firstRef = doc(db, 'sessions', c.sessionId, 'firsts', firstLockId(index, c.episodeId));
   return runTransaction(db, async (tx) => {
     const { team, player } = await readBoth(tx, db, c);
     const firstSnap = await tx.get(firstRef);
@@ -503,9 +496,8 @@ export async function chooseMode(c: GameCtx, mode: GameMode): Promise<void> {
  */
 export async function joinLateAgainstMachine(c: GameCtx, side: Side): Promise<void> {
   const { db } = getFirebase('student');
-  // 30/11: em outro episódio, o confronto tem id próprio (o do episódio da turma pode existir)
-  const id = machineMatchIdFor(c.teamId, c.episodeId, sessionEp(c));
-  const foreign = c.episodeId !== sessionEp(c);
+  // 30/11: o id leva o episódio (a sessão pode trocar de episódio no meio da aula)
+  const id = machineMatchIdFor(c.teamId, c.episodeId);
   await runTransaction(db, async (tx) => {
     const p = await tx.get(refs(db, c).player);
     if ((p.data() as PlayerDoc | undefined)?.matchId) return;
@@ -515,7 +507,7 @@ export async function joinLateAgainstMachine(c: GameCtx, side: Side): Promise<vo
         side === 'blue' ? c.teamId : null,
         other(side),
       ),
-      ...(foreign ? { episodeId: c.episodeId } : {}),
+      episodeId: c.episodeId,
     });
     tx.update(refs(db, c).player, { matchId: id, side, mode: 'maquina' });
   });
