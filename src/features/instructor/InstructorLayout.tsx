@@ -10,7 +10,16 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   );
 
 /** Moldura das telas da Narradora: barra com navegação e saída. */
-export function InstructorLayout({ title, children }: { title: string; children: ReactNode }) {
+export function InstructorLayout({
+  title,
+  children,
+  wide,
+}: {
+  title: string;
+  children: ReactNode;
+  /** 30/11: painel da sessão usa a tela inteira (3 colunas no computador) */
+  wide?: boolean;
+}) {
   const profile = useProfile();
   const signOut = useAuthStore((s) => s.signOut);
   return (
@@ -46,7 +55,9 @@ export function InstructorLayout({ title, children }: { title: string; children:
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+      <main
+        className={`mx-auto px-4 py-6 sm:px-8 sm:py-8 ${wide ? 'max-w-[1700px]' : 'max-w-6xl'}`}
+      >
         <h1 className="mb-6 font-heist text-4xl tracking-[0.1em] text-paper text-glow-spot sm:text-5xl">
           {title}
         </h1>

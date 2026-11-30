@@ -122,7 +122,7 @@ export function SessionPage() {
   }
 
   return (
-    <InstructorLayout title={`Sessão · ${cls.data?.name ?? ''}`}>
+    <InstructorLayout title={`Sessão · ${cls.data?.name ?? ''}`} wide>
       {error && (
         <p
           role="alert"
@@ -131,8 +131,9 @@ export function SessionPage() {
           {error}
         </p>
       )}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_1.4fr]">
-        <div className="flex flex-col gap-6">
+      {/* 30/11: comando (esq.) · ao vivo (meio) · turma (dir.); no tablet a 3ª coluna desce */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-[1fr_1.25fr_1fr]">
+        <div className="flex min-w-0 flex-col gap-6">
           <ComicPanel
             caption={finished ? 'Sessão encerrada' : 'Código da sessão'}
             tone={finished ? 'graphite' : 'red'}
@@ -183,13 +184,11 @@ export function SessionPage() {
                 players={players.data}
                 teams={teams.data}
               />
-              <EventFreezePanel sessionId={sessionId} session={s} episode={epContent} />
             </>
           )}
-          <ScriptPanel episode={epContent} level={cls.data?.level ?? null} />
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           {mine && <HelpPanel sessionId={sessionId} teams={teams.data} />}
           <ComicPanel
             caption={`Duplas na sessão · ${onlineCount} conectadas`}
@@ -201,7 +200,7 @@ export function SessionPage() {
                 Ninguém entrou ainda. Mostre o código no projetor!
               </p>
             ) : (
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
                 {joined.map(({ p, t }) => {
                   const online = isOnline(p.connected, p.lastSeenAt?.toMillis() ?? null, now);
                   const flags = teamFlags(
@@ -278,10 +277,19 @@ export function SessionPage() {
           </ComicPanel>
           <MatchesPanel matches={matches.data} teams={teams.data} />
           {mine && <FeedPanel sessionId={sessionId} />}
+        </div>
+
+        <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
           <ComicPanel caption="Ranking da turma" tone="graphite" className="pt-8">
             <SessionHighlight teams={teams.data} players={players.data} className="mb-4" />
             <RankingPodium teams={teams.data} maxRest={10} />
           </ComicPanel>
+          <div className="flex min-w-0 flex-col gap-6">
+            {!finished && mine && (
+              <EventFreezePanel sessionId={sessionId} session={s} episode={epContent} />
+            )}
+            <ScriptPanel episode={epContent} level={cls.data?.level ?? null} />
+          </div>
         </div>
       </div>
 
