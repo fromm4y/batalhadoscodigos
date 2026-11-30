@@ -15,7 +15,7 @@ import { giveAbility, giveFreeHint, givePoints, setPhaseOverride, setSide } from
 import { seasonEpisodes, nextInSeason } from '@/content/season';
 import { effectiveEpisode } from '@/engine/episodeSwitch';
 import { useSeasonOrder } from '@/features/game/useEpisodeHook';
-import { moveTeamToEpisode } from './episodeOps';
+import { moveTeams } from './episodeOps';
 import { epLabel } from './epLabel';
 
 const PHASES: { id: Phase | 'turma'; label: string }[] = [
@@ -68,8 +68,10 @@ export function TeamActionsDialog({ ctx, team, player, episode, level, onClose }
   async function run(fn: () => Promise<unknown>, ok: string) {
     setMsg(null);
     try {
-      await fn();
-      setMsg(ok);
+      const text = await fn();
+      // a ação pode devolver a própria mensagem (ex.: a habilidade sorteada)
+      if (typeof text === 'string' && text) setMsg(text);
+      else if (ok) setMsg(ok);
     } catch (err) {
       console.error('[painel]', err);
       setMsg('Não deu certo. Tente de novo.');
@@ -170,7 +172,7 @@ export function TeamActionsDialog({ ctx, team, player, episode, level, onClose }
                 void run(async () => {
                   const id = await giveAbility(ctx.sessionId, team.id);
                   if (!id) throw new Error('sem habilidade');
-                  setMsg(`Habilidade entregue: ${ABILITY_INFO[id].name}.`);
+                  return `Habilidade entregue: ${ABILITY_INFO[id].name}.`;
                 }, '')
               }
             >
@@ -240,13 +242,15 @@ export function TeamActionsDialog({ ctx, team, player, episode, level, onClose }
                       onClick={() =>
                         void run(
                           async () => {
-                            await moveTeamToEpisode(ctx, team.id, target, {
+                            const promoted = await moveTeams(ctx, [team.id], target, {
                               level,
                               seasonEpisodes: seasonIds,
                             });
                             setConfirmMove(false);
+                            if (promoted)
+                              return `A turma toda está no ${epLabel(promoted)}: a sessão inteira mudou para ele.`;
                           },
-                          `Pronto! A dupla foi para o ${epLabel(target)}. Libere as fases no painel "Episódios na sessão".`,
+                          `Pronto! A dupla foi para o ${epLabel(target)}. Os controles dela aparecem na metade "Grupo" do painel.`,
                         )
                       }
                     >

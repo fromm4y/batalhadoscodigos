@@ -60,7 +60,15 @@ export async function classHistory(
     .sort(
       (a, b) => (b.data().createdAt?.toMillis?.() ?? 0) - (a.data().createdAt?.toMillis?.() ?? 0),
     );
-  const played = [...new Set(real.map((d) => d.data().episodeId as string))];
+  // 30/11: a sessão que trocou de episódio no meio da aula conta os dois
+  const played = [
+    ...new Set(
+      real.flatMap((d) => [
+        d.data().episodeId as string,
+        ...((d.data().alsoPlayed as string[] | undefined) ?? []),
+      ]),
+    ),
+  ];
   const last = real[0];
   if (!last) return { played, previously: null };
   const [matches, players, teams] = await Promise.all([
@@ -72,7 +80,9 @@ export async function classHistory(
     played,
     previously: summarizeSession(
       last.data().episodeId as string,
-      matches.docs.map((d) => d.data() as MatchLite),
+      matches.docs
+        .map((d) => d.data() as MatchLite & { episodeId?: string })
+        .filter((m) => !m.episodeId || m.episodeId === last.data().episodeId),
       players.docs.map((d) => d.data() as PlayerLite),
       Object.fromEntries(teams.docs.map((d) => [d.id, d.data() as TeamLite])),
     ),

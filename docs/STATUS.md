@@ -10,6 +10,8 @@ _Atualizado em 30/11/2026._
 - Ao passar: o episódio anterior fecha para a dupla (carta, carimbo e selos; contra a máquina, resultado pela barra; contra outra dupla, o robô assume o lugar dela).
 - Cada grupo em outro episódio tem as próprias fases, o próprio roteiro e o botão "📻 Já falei a pista". No painel, a dupla mostra "📺 Ep. N".
 - O projetor e os botões da turma (formar confrontos, Cofre, Fim) mexem só no episódio da turma. O relatório separa os números por episódio. "Continuar de onde pararam" mantém a dupla no episódio dela.
+- **Tela dividida (30/11, noite):** com grupo em outro episódio, o painel mostra a turma de um lado e o grupo do outro (fases, pista, duplas e confrontos de cada um).
+- **Turma toda mudou:** "Passar a turma toda" (ou a última dupla que passa) troca o episódio da **sessão**: fases, transmissão, botões e alarme do museu seguem o episódio novo; os confrontos antigos ficam marcados com o episódio deles; o Álbum sabe que a turma jogou os dois.
 - ⚠️ Publicar o `firestore.rules` nos dois bancos.
 
 ## 🆕 Novidades de 30/11 (pedidos da May)
