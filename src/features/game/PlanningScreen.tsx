@@ -39,7 +39,9 @@ type Props = {
   /** carta do Álbum levada na missão (16/11) */
   onEquipCard?: (episodeId: string | null) => void;
   /** sessão (histórico da turma para o "Anteriormente na Caçada") */
-  session?: Pick<SessionDoc, 'episodeId' | 'history'>;
+  session?: Pick<SessionDoc, 'episodeId'> & Partial<Pick<SessionDoc, 'history'>>;
+  /** 30/11: a dupla terminou o episódio da turma e a Narradora passou para este */
+  advanced?: boolean;
 };
 
 const STEP_LABEL = {
@@ -74,6 +76,7 @@ export function PlanningScreen({
   onChooseMode,
   onEquipCard,
   session,
+  advanced,
 }: Props) {
   const order = useSeasonOrder('student');
   const prevId = session ? previousEpisodeId(session, order) : null;
@@ -110,7 +113,12 @@ export function PlanningScreen({
         <header className="flex flex-wrap items-center justify-between gap-3">
           <p className="font-type text-mist">
             Episódio {episode.number} · {episode.title}
-            {player.resumed && (
+            {advanced && (
+              <span className="ml-2 font-bold text-brass">
+                🚀 Missão cumprida! Vocês avançaram para o próximo episódio.
+              </span>
+            )}
+            {player.resumed && !advanced && (
               <span className="ml-2 font-bold text-brass">
                 ▶️ Vocês continuam de onde pararam na aula passada!
               </span>

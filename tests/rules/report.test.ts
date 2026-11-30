@@ -116,3 +116,90 @@ describe('primeiro nome dos alunos (30/11)', () => {
     await assertSucceeds(updateDoc(ref(asAna(), 'b'), { firstNames: ['Bia'] }));
   });
 });
+
+describe('trocar de episódio na mesma sessão (30/11)', () => {
+  const player = (teamId: string) => ({
+    teamId,
+    uid: `team_${teamId}_s1`,
+    side: 'red',
+    matchId: null,
+    connected: true,
+    lastSeenAt: null,
+    progress: {
+      lockIndex: 3,
+      locksOpenedAt: [null, null, null],
+      vaultSolvedAt: null,
+      eventResult: 'ok',
+      jailUntil: null,
+      heardTransmission: true,
+    },
+    hints: { 'red-lock1': 1 },
+    helpUsed: true,
+    abilities: { owned: ['shield'], used: [] },
+    solvedCount: 4,
+    episodePoints: 6,
+    finishedAt: null,
+  });
+  const machine = (teamId: string) => ({
+    redTeamId: teamId,
+    blueTeamId: null,
+    machineSide: 'blue',
+    bar: 0,
+    effects: [],
+    vaultLeader: null,
+    winner: null,
+    resolvedAt: null,
+    log: [],
+    machine: { lockIndex: 0, phase: null, nextAt: null, vaultSolved: false, usedAbilities: [] },
+    episodeId: 'ep2',
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const t of ['a', 'b'])
+        await setDoc(doc(ctx.firestore(), 'sessions', 's1', 'players', t), player(t));
+    });
+  });
+  const pRef = (db: Firestore, t: string) => doc(db, 'sessions', 's1', 'players', t);
+
+  it('a Narradora passa a dupla: episódio novo e tudo recomeça (o cadeado pode voltar)', async () => {
+    await assertSucceeds(
+      updateDoc(pRef(asAna(), 'a'), {
+        episodeOverride: 'ep2',
+        phaseOverride: 'planning',
+        side: null,
+        mode: null,
+        matchId: null,
+        progress: { ...player('a').progress, lockIndex: 0, heardTransmission: false },
+        hints: {},
+        misses: {},
+        bonusSolvedAt: null,
+        equippedCard: null,
+        cardUses: 0,
+        cardBoost: null,
+        helpUsed: false,
+        reinforcedBy: null,
+        abilities: { owned: [], used: [] },
+        solvedCount: 0,
+        finishedAt: null,
+      }),
+    );
+    await assertFails(updateDoc(pRef(asAna(), 'a'), { episodeOverride: 'qualquer' }));
+    // a dupla não troca de episódio sozinha nem volta o cadeado
+    await assertFails(updateDoc(pRef(asTeam('b'), 'b'), { episodeOverride: 'ep3' }));
+    await assertFails(
+      updateDoc(pRef(asTeam('b'), 'b'), {
+        progress: { ...player('b').progress, lockIndex: 0 },
+      }),
+    );
+  });
+
+  it('em outro episódio, a dupla cria o próprio robô `maq_{dupla}_epN`, e só o dela', async () => {
+    const mRef = (db: Firestore, id: string) => doc(db, 'sessions', 's1', 'matches', id);
+    await assertSucceeds(setDoc(mRef(asTeam('a'), 'maq_a_ep2'), machine('a')));
+    await assertSucceeds(updateDoc(pRef(asTeam('a'), 'a'), { matchId: 'maq_a_ep2' }));
+    await assertFails(setDoc(mRef(asTeam('a'), 'maq_b_ep2'), machine('a')));
+    await assertFails(setDoc(mRef(asTeam('a'), 'maq_a_x'), machine('a')));
+    await assertFails(updateDoc(pRef(asTeam('b'), 'b'), { matchId: 'maq_a_ep2' }));
+    await assertSucceeds(setDoc(mRef(asAna(), 'maq_b_ep3'), { ...machine('b'), episodeId: 'ep3' }));
+  });
+});

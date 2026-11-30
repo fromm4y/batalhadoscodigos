@@ -4,6 +4,14 @@ _Atualizado em 30/11/2026._
 
 **Resumo:** os **5 episódios são jogáveis** e o **plano inteiro está pronto**: Partes A a F do SPEC-02 (a F, relatório da turma, entrou em 25/11). Também dá para **mesclar** fichas, turmas e bancos (reserva ↔ principal).
 
+## 🆕 Trocar de episódio na mesma sessão (30/11, pedido da May)
+
+- Quem terminou passa para o próximo episódio enquanto a turma continua: botão "Passar quem abriu o Cofre" no painel **📺 Episódios na sessão**, ou uma dupla de cada vez pelo diálogo da dupla.
+- Ao passar: o episódio anterior fecha para a dupla (carta, carimbo e selos; contra a máquina, resultado pela barra; contra outra dupla, o robô assume o lugar dela).
+- Cada grupo em outro episódio tem as próprias fases, o próprio roteiro e o botão "📻 Já falei a pista". No painel, a dupla mostra "📺 Ep. N".
+- O projetor e os botões da turma (formar confrontos, Cofre, Fim) mexem só no episódio da turma. O relatório separa os números por episódio. "Continuar de onde pararam" mantém a dupla no episódio dela.
+- ⚠️ Publicar o `firestore.rules` nos dois bancos.
+
 ## 🆕 Novidades de 30/11 (pedidos da May)
 
 - **Mesclar turmas destravado:** sessão que já venceu (passou das 3 h) e ficou "aberta" no banco não bloqueia mais; ela é encerrada na hora. Só bloqueia sessão em andamento de verdade.

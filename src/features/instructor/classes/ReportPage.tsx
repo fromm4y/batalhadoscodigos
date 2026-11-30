@@ -16,6 +16,7 @@ import { SEASON } from '@/content/season';
 import {
   attemptsCsv,
   episodeReport,
+  splitSessionByEpisode,
   type Attempt,
   type EpisodeReport,
   type MatchLite,
@@ -90,23 +91,30 @@ export function ReportPage() {
           { s: number; a: Attempt[]; p: PlayerLite[]; m: MatchLite[]; h: Record<string, number> }
         >();
         for (const s of sessions.docs) {
-          const ep = String(s.data().episodeId);
           if (!s.data().phase || s.data().phase === 'lobby') continue;
           const [a, p, m, h] = await Promise.all(
             ['attempts', 'players', 'matches', 'helpRequests'].map((c) =>
               getDocs(collection(db, 'sessions', s.id, c)),
             ),
           );
-          const cur = byEp.get(ep) ?? { s: 0, a: [], p: [], m: [], h: {} };
-          cur.s++;
-          cur.a.push(...a!.docs.map((d) => d.data() as Attempt));
-          cur.p.push(...p!.docs.map((d) => d.data() as PlayerLite));
-          cur.m.push(...m!.docs.map((d) => d.data() as MatchLite));
-          for (const d of h!.docs) {
-            const k = String(d.data().challengeKey ?? '');
-            if (k) cur.h[k] = (cur.h[k] ?? 0) + 1;
+          // 30/11: a sessão pode ter duplas em episódios diferentes
+          const split = splitSessionByEpisode({
+            episodeId: String(s.data().episodeId),
+            attempts: a!.docs.map((d) => d.data() as Attempt),
+            players: p!.docs.map((d) => d.data() as PlayerLite),
+            matches: m!.docs.map((d) => d.data() as MatchLite),
+            help: h!.docs.map((d) => d.data() as { teamId?: string; challengeKey?: string }),
+          });
+          for (const [ep, b] of split) {
+            if (ep !== s.data().episodeId && !b.attempts.length && !b.players.length) continue;
+            const cur = byEp.get(ep) ?? { s: 0, a: [], p: [], m: [], h: {} };
+            cur.s++;
+            cur.a.push(...b.attempts);
+            cur.p.push(...b.players);
+            cur.m.push(...b.matches);
+            for (const [k, n] of Object.entries(b.helpByKey)) cur.h[k] = (cur.h[k] ?? 0) + n;
+            byEp.set(ep, cur);
           }
-          byEp.set(ep, cur);
         }
         const out: Record<string, EpData> = {};
         for (const [ep, v] of byEp) {

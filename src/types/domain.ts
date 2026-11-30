@@ -212,6 +212,8 @@ export type PlayerDoc = {
   reinforcedBy?: string | null;
   /** RN-07: a Narradora adiantou/atrasou só esta dupla */
   phaseOverride?: Phase | null;
+  /** 30/11: a dupla passou para outro episódio nesta sessão (null = o da turma) */
+  episodeOverride?: string | null;
   abilities: { owned: AbilityId[]; used: AbilityId[] };
   solvedCount: number;
   episodePoints: number;
@@ -256,6 +258,8 @@ export type MatchDoc = {
   coop?: CoopState | null;
   /** a Narradora já lançou os pontos de fim da Aliança (RN-C6, idempotente) */
   coopAwarded?: boolean;
+  /** 30/11: confronto de uma dupla que está em outro episódio (sem o campo = o da sessão) */
+  episodeId?: string;
 };
 
 /** A Aliança (Ep. 5): quem joga, quem já abriu o Cofre e os reforços mandados (quem → para quem). */

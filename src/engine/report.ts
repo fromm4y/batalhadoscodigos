@@ -38,8 +38,57 @@ export type PlayerLite = {
   side?: string | null;
   mode?: string | null;
   progress?: { eventResult?: string };
+  /** 30/11: a dupla passou para outro episódio nesta sessão */
+  episodeOverride?: string | null;
 };
-export type MatchLite = { winner?: string | null; machineSide?: string | null; coop?: unknown };
+export type MatchLite = {
+  winner?: string | null;
+  machineSide?: string | null;
+  coop?: unknown;
+  /** 30/11: confronto de um grupo em outro episódio */
+  episodeId?: string;
+};
+
+export type EpisodeBucket = {
+  attempts: Attempt[];
+  players: PlayerLite[];
+  matches: MatchLite[];
+  helpByKey: Record<string, number>;
+};
+
+/**
+ * 30/11: uma sessão pode ter duplas em episódios diferentes. Separa os dados por episódio:
+ * tentativas pelo próprio `episodeId`, duplas pelo episódio em que estão, confrontos pelo
+ * `episodeId` (sem o campo = o da sessão) e pedidos de ajuda pelo episódio da dupla.
+ */
+export function splitSessionByEpisode(input: {
+  episodeId: string;
+  attempts: readonly Attempt[];
+  players: readonly PlayerLite[];
+  matches: readonly MatchLite[];
+  help: readonly { teamId?: string; challengeKey?: string }[];
+}): Map<string, EpisodeBucket> {
+  const out = new Map<string, EpisodeBucket>();
+  const get = (ep: string) => {
+    let b = out.get(ep);
+    if (!b) out.set(ep, (b = { attempts: [], players: [], matches: [], helpByKey: {} }));
+    return b;
+  };
+  const epOfTeam = new Map(
+    input.players.map((p) => [p.teamId, p.episodeOverride || input.episodeId]),
+  );
+  get(input.episodeId);
+  for (const a of input.attempts) get(a.episodeId || input.episodeId).attempts.push(a);
+  for (const p of input.players) get(p.episodeOverride || input.episodeId).players.push(p);
+  for (const m of input.matches) get(m.episodeId || input.episodeId).matches.push(m);
+  for (const h of input.help) {
+    const k = h.challengeKey ?? '';
+    if (!k) continue;
+    const b = get(epOfTeam.get(h.teamId ?? '') ?? input.episodeId);
+    b.helpByKey[k] = (b.helpByKey[k] ?? 0) + 1;
+  }
+  return out;
+}
 
 export type EpisodeReport = {
   episodeId: string;
@@ -126,7 +175,8 @@ export function episodeReport(input: {
   return {
     episodeId: input.episodeId,
     sessions: input.sessions,
-    teams: new Set(played.map((p) => p.teamId)).size,
+    // quem jogou: com lado agora OU com tentativas (a dupla que passou de episódio recomeça a ficha)
+    teams: new Set([...played.map((p) => p.teamId), ...input.attempts.map((a) => a.teamId)]).size,
     attempts: input.attempts.length,
     firstTryRate: tries ? round(firstTries / tries) : 0,
     challenges,

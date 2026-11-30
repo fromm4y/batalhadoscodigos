@@ -21,7 +21,6 @@ import {
   barFavorsRival,
   earnsAbility,
   machineDelayFromEffect,
-  machineMatchId,
   other,
   pickAbility,
   pushLog,
@@ -37,6 +36,7 @@ import {
   POINTS,
 } from '@/engine/scoring';
 import { cardEffect, cardUsesLeft } from '@/engine/cards';
+import { firstLockId, machineMatchIdFor } from '@/engine/episodeSwitch';
 import {
   canReinforce,
   classWins,
@@ -62,7 +62,16 @@ import type {
   TeamDoc,
 } from '@/types/domain';
 
-export type GameCtx = { sessionId: string; classId: string; teamId: string; episodeId: string };
+export type GameCtx = {
+  sessionId: string;
+  classId: string;
+  teamId: string;
+  /** episódio que a dupla joga (o da turma ou o dela, 30/11) */
+  episodeId: string;
+  /** episódio da turma (sem o campo = o mesmo de `episodeId`) */
+  sessionEpisodeId?: string;
+};
+const sessionEp = (c: GameCtx) => c.sessionEpisodeId ?? c.episodeId;
 
 const refs = (db: Firestore, c: GameCtx) => ({
   team: doc(db, 'classes', c.classId, 'teams', c.teamId),
@@ -216,7 +225,13 @@ export async function openLock(
   keys: string[],
 ): Promise<{ first: boolean; ability: AbilityId | null; blocked: boolean; combo: boolean }> {
   const { db } = getFirebase('student');
-  const firstRef = doc(db, 'sessions', c.sessionId, 'firsts', `lock${index + 1}`);
+  const firstRef = doc(
+    db,
+    'sessions',
+    c.sessionId,
+    'firsts',
+    firstLockId(index, c.episodeId, sessionEp(c)),
+  );
   return runTransaction(db, async (tx) => {
     const { team, player } = await readBoth(tx, db, c);
     const firstSnap = await tx.get(firstRef);
@@ -488,14 +503,20 @@ export async function chooseMode(c: GameCtx, mode: GameMode): Promise<void> {
  */
 export async function joinLateAgainstMachine(c: GameCtx, side: Side): Promise<void> {
   const { db } = getFirebase('student');
-  const id = machineMatchId(c.teamId);
+  // 30/11: em outro episódio, o confronto tem id próprio (o do episódio da turma pode existir)
+  const id = machineMatchIdFor(c.teamId, c.episodeId, sessionEp(c));
+  const foreign = c.episodeId !== sessionEp(c);
   await runTransaction(db, async (tx) => {
     const p = await tx.get(refs(db, c).player);
     if ((p.data() as PlayerDoc | undefined)?.matchId) return;
-    tx.set(
-      matchRef(db, c, id),
-      newMatchDoc(side === 'red' ? c.teamId : null, side === 'blue' ? c.teamId : null, other(side)),
-    );
+    tx.set(matchRef(db, c, id), {
+      ...newMatchDoc(
+        side === 'red' ? c.teamId : null,
+        side === 'blue' ? c.teamId : null,
+        other(side),
+      ),
+      ...(foreign ? { episodeId: c.episodeId } : {}),
+    });
     tx.update(refs(db, c).player, { matchId: id, side, mode: 'maquina' });
   });
 }

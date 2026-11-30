@@ -33,6 +33,8 @@ export function resumeFields(prev: Obj): Obj {
     ...pick('equippedCard'),
     ...pick('cardUses'),
     ...pick('cardBoost'),
+    // 30/11: a dupla que tinha passado para outro episódio continua nele
+    ...pick('episodeOverride'),
     resumed: true,
   };
 }

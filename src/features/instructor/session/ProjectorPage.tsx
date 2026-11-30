@@ -1,3 +1,4 @@
+import { inOtherEpisode } from '@/engine/episodeSwitch';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMuseumEventElection } from '@/features/game/museumElection';
 import { FreezeOverlay } from '@/features/game/FreezeOverlay';
@@ -39,6 +40,10 @@ export function ProjectorPage() {
   const seasonEp = s ? SEASON.find((e) => e.id === s.episodeId) : undefined;
   const roof = artUrl('telhado-museu');
   const teamById = new Map(teams.data.map((t) => [t.id, t]));
+  // 30/11: quem passou para outro episódio não entra na corrida nem nos confrontos da turma
+  const classPlayers = s
+    ? players.data.filter((p) => !inOtherEpisode(p, s.episodeId))
+    : players.data;
   const joined = players.data.map((p) => teamById.get(p.teamId)).filter((t) => !!t);
   const host = window.location.host;
 
@@ -65,13 +70,13 @@ export function ProjectorPage() {
             />
           </>
         ) : s.phase === 'planning' ? (
-          <ProjectorPlanning teams={teams.data} players={players.data} session={s} />
+          <ProjectorPlanning teams={teams.data} players={classPlayers} session={s} />
         ) : s.phase === 'locks' || s.phase === 'vault' ? (
           <ProjectorMatches
             session={s}
             teams={teams.data}
-            players={players.data}
-            matches={matches.data}
+            players={classPlayers}
+            matches={matches.data.filter((m) => !m.episodeId || m.episodeId === s.episodeId)}
             now={now}
           />
         ) : s.phase === 'end' ? (

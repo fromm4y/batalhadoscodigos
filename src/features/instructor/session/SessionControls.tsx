@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ComicButton, ComicPanel, cn } from '@/components/comic';
 import { GAME_RULES } from '@/config/gameRules';
 import { loadEpisode } from '@/content/episodes';
+import { inOtherEpisode } from '@/engine/episodeSwitch';
 import type { Episode } from '@/content/types';
 import { resolveChallenge } from '@/engine/challenges';
 import { currentStage, needsTransmission, spokenClueFor } from '@/engine/progress';
@@ -71,6 +72,8 @@ export function SessionControls({ sessionId, session, level, players }: Props) {
   const waiting =
     episode && level
       ? players.filter((p) => {
+          // 30/11: quem está em outro episódio espera a pista do grupo dele (painel de episódios)
+          if (inOtherEpisode(p, session.episodeId)) return false;
           if (!p.side || p.progress.heardTransmission) return false;
           const st = currentStage(session.phase, p.progress);
           return (
