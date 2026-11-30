@@ -110,6 +110,8 @@ export type TeamDoc = {
   cityName: string;
   pirateName: string;
   avatar: AvatarConfig;
+  /** 30/11 (decisão da May): só o primeiro nome dos alunos da dupla (1 ou 2) */
+  firstNames?: string[];
   totalPoints: number;
   /** episódios jogados (= carimbos na ficha; SPEC-02 D1) */
   episodesPlayed: number;

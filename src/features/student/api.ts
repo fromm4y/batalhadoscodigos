@@ -30,6 +30,7 @@ export const createTeam = (input: {
   pirateName: string;
   avatar: AvatarConfig;
   pin: string;
+  firstNames?: string[];
 }) => postJson<{ customToken: string; teamId: string }>('/api/team-create', input);
 
 export const loginTeam = (input: { code: string; teamId: string; pin: string }) =>

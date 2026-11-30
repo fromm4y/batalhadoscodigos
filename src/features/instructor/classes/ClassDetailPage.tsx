@@ -6,6 +6,7 @@ import { BadgeRow, StampRow } from '@/components/game/TeamRecord';
 import { teamLevel } from '@/engine/badges';
 import { ComicButton, ComicPanel, SpeechBubble, cn } from '@/components/comic';
 import { GAME_RULES } from '@/config/gameRules';
+import { formatFirstNames, parseFirstNames } from '@/content/names';
 import { SEASON } from '@/content/season';
 import { doc, updateDoc } from 'firebase/firestore';
 import { postAsInstructor } from '@/lib/api';
@@ -85,6 +86,29 @@ export function ClassDetailPage() {
     setBusy(false);
     if (r.ok) navigate(`/instrutor/sessao/${r.sessionId}`);
     else setMsg({ kind: 'error', text: r.error });
+  }
+
+  /** 30/11: a Narradora corrige o primeiro nome dos alunos ("Ana e Leo" ou "Ana, Leo"). */
+  async function editNames(team: WithId<TeamDoc>) {
+    const typed = window.prompt(
+      `Primeiro nome dos alunos de ${team.cityName} (ex.: Ana e Leo):`,
+      formatFirstNames(team.firstNames),
+    );
+    if (typed === null) return;
+    const names = parseFirstNames(typed.split(/\s+e\s+|[,;/]+/i));
+    if (!names) {
+      setMsg({ kind: 'error', text: 'Só o primeiro nome de cada aluno (1 ou 2), sem sobrenome.' });
+      return;
+    }
+    try {
+      await updateDoc(doc(getFirebase().db, 'classes', classId, 'teams', team.id), {
+        firstNames: names,
+      });
+      setMsg({ kind: 'ok', text: `${team.cityName}: ${formatFirstNames(names)}.` });
+    } catch (err) {
+      console.error('[turma]', err);
+      setMsg({ kind: 'error', text: 'Não consegui salvar os nomes. Tente de novo.' });
+    }
   }
 
   async function resetPin(team: WithId<TeamDoc>) {
@@ -288,6 +312,20 @@ export function ClassDetailPage() {
                     </p>
                     <p className="font-heist text-lg leading-none tracking-wide text-piratas">
                       {t.pirateName}
+                    </p>
+                    {/* 30/11: primeiro nome dos alunos, pequeno, embaixo do codinome */}
+                    <p className="font-type text-xs text-paper/80">
+                      {t.firstNames?.length ? formatFirstNames(t.firstNames) : 'sem nome'}
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => void editNames(t)}
+                          title="Corrigir o primeiro nome dos alunos"
+                          className="ml-1 cursor-pointer text-mist hover:text-paper"
+                        >
+                          ✏️
+                        </button>
+                      )}
                     </p>
                     <p className="font-type text-sm text-mist">
                       {t.totalPoints} pts · {t.episodesPlayed} ep. ·{' '}

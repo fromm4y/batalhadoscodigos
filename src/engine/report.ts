@@ -72,7 +72,9 @@ export function challengeStats(
     let hint1 = 0;
     let hint2 = 0;
     const times: number[] = [];
-    for (const list of byTeam.values()) {
+    for (const unordered of byTeam.values()) {
+      // 30/11: o banco devolve as tentativas fora de ordem; a ordem é a do tempo no desafio
+      const list = [...unordered].sort((a, b) => a.msSinceChallengeStart - b.msSinceChallengeStart);
       if (list[0]?.correct) firstTry++;
       const maxHint = Math.max(...list.map((a) => a.hintLevel));
       if (maxHint >= 1) hint1++;

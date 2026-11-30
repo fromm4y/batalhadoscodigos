@@ -5,6 +5,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { FieldValue } from 'firebase-admin/firestore';
 import { GAME_RULES } from '../src/config/gameRules.js';
+import { parseFirstNames } from '../src/content/names.js';
 import { getAdmin } from './_lib/admin.js';
 import { allowMethods, body, sendError } from './_lib/http.js';
 import { hashPin } from './_lib/pin.js';
@@ -43,6 +44,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     });
   }
   const { cityName, pirateName, pin } = b;
+  // 30/11: primeiro nome dos alunos (opcional na API; a tela pede). Inválido = recusa.
+  const firstNames = b.firstNames === undefined ? null : parseFirstNames(b.firstNames);
+  if (b.firstNames !== undefined && !firstNames)
+    return sendError(res, 400, 'Escrevam só o primeiro nome de cada um (sem sobrenome).', {
+      code: 'invalid',
+    });
 
   try {
     const { db, auth } = getAdmin();
@@ -78,6 +85,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         cityName,
         pirateName,
         avatar,
+        ...(firstNames ? { firstNames } : {}),
         totalPoints: 0,
         episodesPlayed: 0,
         badges: [],

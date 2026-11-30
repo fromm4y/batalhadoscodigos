@@ -1,3 +1,4 @@
+import { formatFirstNames } from '@/content/names';
 import { GAME_RULES } from '@/config/gameRules';
 import { doc, updateDoc } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -201,6 +202,11 @@ export function SessionPage() {
                         <div className="flex-1">
                           <p className="font-heist text-xl leading-none tracking-wider">
                             {t.cityName}
+                            {t.firstNames?.length ? (
+                              <span className="ml-2 font-type text-xs tracking-normal text-mist">
+                                {formatFirstNames(t.firstNames)}
+                              </span>
+                            ) : null}
                           </p>
                           <p className="text-sm text-mist">
                             {p.side === 'red'

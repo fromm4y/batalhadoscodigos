@@ -9,14 +9,15 @@ import { randomAvatar } from '@/components/avatar/avatarOptions';
 import { ComicButton, HalftoneBackground, SpeechBubble, cn } from '@/components/comic';
 import { Stamp } from '@/components/scene';
 import { GAME_RULES } from '@/config/gameRules';
-import { NAME_GROUPS } from '@/content/names';
+import { FirstNamesFields } from '@/components/game/FirstNamesFields';
+import { formatFirstNames, NAME_GROUPS, parseFirstNames } from '@/content/names';
 import type { AvatarConfig } from '@/types/domain';
 import { createTeam, joinSession } from './api';
 import { NoSignalScreen } from './NoSignalScreen';
 import { PinPad } from './PinPad';
 import { useStudentStore } from './studentStore';
 
-const STEPS = ['Visual', 'Codinome', 'Nome pirata', 'PIN'] as const;
+const STEPS = ['Visual', 'Codinome', 'Nome pirata', 'Quem joga', 'PIN'] as const;
 const PIN_LEN = GAME_RULES.team.pinLength;
 
 /** `/dupla/nova` — avatar → cidade → nome pirata → PIN (SPEC 9.2, item 3; RN-49 a RN-52). */
@@ -33,6 +34,8 @@ export function NewTeamPage() {
   const [custom, setCustom] = useState(!hasCharacters);
   const [city, setCity] = useState<string | null>(null);
   const [pirate, setPirate] = useState<string | null>(null);
+  const [names, setNames] = useState<[string, string]>(['', '']);
+  const firstNames = parseFirstNames(names);
   const [pin, setPin] = useState('');
   const [pinFirst, setPinFirst] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
@@ -80,6 +83,7 @@ export function NewTeamPage() {
       pirateName: pirate,
       avatar,
       pin: confirmed,
+      ...(firstNames ? { firstNames } : {}),
     });
     if (r.ok) {
       await enter(r.customToken);
@@ -122,7 +126,8 @@ export function NewTeamPage() {
   const canNext =
     (step === 0 && (custom || !!avatar.character)) ||
     (step === 1 && !!city) ||
-    (step === 2 && !!pirate);
+    (step === 2 && !!pirate) ||
+    (step === 3 && !!firstNames);
 
   return (
     <HalftoneBackground>
@@ -226,6 +231,19 @@ export function NewTeamPage() {
               />
             )}
             {step === 3 && (
+              <div className="flex flex-col items-center gap-5">
+                <h2 className="text-center font-heist text-4xl tracking-wider text-paper">
+                  QUEM JOGA NESTA DUPLA?
+                </h2>
+                <FirstNamesFields value={names} onChange={setNames} />
+                {names[0] && !firstNames && (
+                  <p role="alert" className="font-bold text-alert">
+                    Só letras, pelo menos 2, e só o primeiro nome.
+                  </p>
+                )}
+              </div>
+            )}
+            {step === 4 && (
               <div className="grid grid-cols-1 items-center gap-10 sm:grid-cols-[1fr_auto]">
                 <div className="flex flex-col items-center gap-3">
                   <Avatar avatar={avatar} side="red" className="h-48 w-40" />
@@ -235,6 +253,9 @@ export function NewTeamPage() {
                   <p className="font-heist text-2xl tracking-wide text-piratas text-glow-blue">
                     {pirate}
                   </p>
+                  {firstNames && (
+                    <p className="font-type text-sm text-mist">{formatFirstNames(firstNames)}</p>
+                  )}
                   <SpeechBubble who="narradora" tail="center" className="mt-4">
                     O PIN é a senha secreta da dupla. Combinem 4 números e não contem para ninguém!
                     🤫
@@ -278,7 +299,7 @@ export function NewTeamPage() {
           >
             ← Voltar
           </ComicButton>
-          {step < 3 && (
+          {step < 4 && (
             <ComicButton
               variant="brass"
               size="lg"

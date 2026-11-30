@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { ComicButton, ComicPanel } from '@/components/comic';
+import { formatFirstNames } from '@/content/names';
+import { duplicateHints } from '@/engine/duplicates';
 import { postAsInstructor } from '@/lib/api';
 import type { TeamDoc } from '@/types/domain';
 import { useAllClasses, useMyClasses, type WithId } from '../data';
 
-const label = (t: WithId<TeamDoc>) => `${t.cityName} · ${t.pirateName} (${t.totalPoints} pts)`;
+/** 30/11: o rótulo traz o primeiro nome dos alunos, os episódios e a data da ficha (para achar a repetida) */
+const label = (t: WithId<TeamDoc>) => {
+  const who = t.firstNames?.length ? ` · ${formatFirstNames(t.firstNames)}` : '';
+  const when = t.createdAt?.toDate?.().toLocaleDateString('pt-BR') ?? '';
+  return `${t.cityName} · ${t.pirateName}${who} (${t.totalPoints} pts, ${t.episodesPlayed ?? 0} ep.${when ? `, criada em ${when}` : ''})`;
+};
 const select =
   'min-h-11 w-full border-[3px] border-ink bg-paper px-2 font-body text-base font-bold text-ink';
 
@@ -41,6 +48,9 @@ export function MergePanel({
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // 30/11: sugestões de fichas repetidas (mesmos nomes ou mesmo personagem)
+  const hints = duplicateHints(teams);
+  const noName = teams.filter((t) => !t.firstNames?.length).length;
   const keep = teams.find((t) => t.id === keepId);
   const from = teams.find((t) => t.id === fromId);
   const otherClass = others.find((c) => c.id === fromClass);
@@ -92,6 +102,36 @@ export function MergePanel({
           carimbos e o progresso das sessões vão juntos. Nome, personagem e PIN são os da ficha que
           fica. A repetida é apagada.
         </p>
+        {hints.length > 0 && (
+          <div className="flex flex-col gap-1 border-l-4 border-brass bg-brass/10 px-3 py-2">
+            <p className="font-type text-sm text-paper">💡 Parecem a mesma dupla:</p>
+            {hints.map((h) => {
+              const k = teams.find((t) => t.id === h.keepId);
+              const f = teams.find((t) => t.id === h.fromId);
+              if (!k || !f) return null;
+              return (
+                <button
+                  key={h.keepId + h.fromId}
+                  type="button"
+                  onClick={() => {
+                    setKeepId(h.keepId);
+                    setFromId(h.fromId);
+                    setSure(false);
+                  }}
+                  className="min-h-11 cursor-pointer rounded-sm border-2 border-graphite-light bg-night/60 px-2 text-left font-type text-sm text-paper hover:border-brass"
+                >
+                  {f.cityName} → {k.cityName} <span className="text-mist">({h.reason})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {noName > 0 && (
+          <p className="font-type text-xs text-mist">
+            ✍️ {noName} dupla(s) ainda sem o primeiro nome: elas preenchem no lobby, na próxima aula
+            (ou clique no ✏️ embaixo do codinome).
+          </p>
+        )}
         <label className="font-type text-sm text-paper">
           Ficha que FICA (a original)
           <select

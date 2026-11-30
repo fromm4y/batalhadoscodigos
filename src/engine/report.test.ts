@@ -28,6 +28,14 @@ const attempts = [
 ];
 
 describe('relatório da turma (SPEC-02 F)', () => {
+  it('"de primeira" segue o tempo, não a ordem em que o banco devolve', () => {
+    const [st] = challengeStats([
+      a('X', 'red-lock1', true, 0, 45_000),
+      a('X', 'red-lock1', false, 0, 20_000),
+    ]);
+    expect(st).toMatchObject({ firstTry: 0, avgAttempts: 2, avgSeconds: 45 });
+  });
+
   it('acerto de primeira, tentativas, dicas, tempo e ajuda por desafio', () => {
     const [l1, l2] = challengeStats(attempts, { 'red-lock1': 1 });
     expect(l1).toEqual({

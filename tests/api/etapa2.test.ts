@@ -251,6 +251,19 @@ describe('entrar com o código', () => {
   });
 });
 
+describe('primeiro nome dos alunos (30/11)', () => {
+  it('guarda só o primeiro nome e recusa sobrenome', async () => {
+    const code = await newClassAndSession();
+    const base = { code, cityName: 'Recife', pirateName: 'Maré Alta', avatar: AVATAR, pin: '1234' };
+    const bad = await call(teamCreate, { ...base, firstNames: ['Ana Souza'] });
+    expect(bad.status).toBe(400);
+    const ok = await call(teamCreate, { ...base, firstNames: ['ana', 'leo'] });
+    expect(ok.status).toBe(200);
+    const t = (await db.doc(`classes/${classId}/teams/${ok.body.teamId as string}`).get()).data();
+    expect(t?.firstNames).toEqual(['Ana', 'Leo']);
+  });
+});
+
 describe('PIN (RN-52)', () => {
   it('PIN certo entra; 5 erros seguidos bloqueiam por 60 s, até com o PIN certo', async () => {
     const code = await newClassAndSession();

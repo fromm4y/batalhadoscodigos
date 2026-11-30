@@ -3,15 +3,23 @@ import { BadgeRow, LevelTag, StampRow } from '@/components/game/TeamRecord';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/avatar/Avatar';
-import { HalftoneBackground, SpeechBubble } from '@/components/comic';
+import { ComicButton, HalftoneBackground, SpeechBubble } from '@/components/comic';
+import { FirstNamesFields } from '@/components/game/FirstNamesFields';
+import { formatFirstNames, parseFirstNames } from '@/content/names';
 import { Dossier, Dust, Spotlights, Typewriter, WantedPoster } from '@/components/scene';
 import { GAME_RULES } from '@/config/gameRules';
 import type { TeamDoc } from '@/types/domain';
 
-type Props = { team: TeamDoc; episodeTitle: string; curiosities: string[] };
+type Props = {
+  team: TeamDoc;
+  episodeTitle: string;
+  curiosities: string[];
+  /** 30/11: a ficha antiga sem o primeiro nome dos alunos pede para preencher */
+  onSaveNames?: (names: string[]) => Promise<void>;
+};
 
 /** Fase `lobby`: a ficha da dupla girando + "Aguardando a Narradora..." + curiosidades (SPEC 9.2, item 4). */
-export function LobbyScreen({ team, episodeTitle, curiosities }: Props) {
+export function LobbyScreen({ team, episodeTitle, curiosities, onSaveNames }: Props) {
   const reduce = useReducedMotion();
   const [face, setFace] = useState<'red' | 'blue'>('red');
   const [tip, setTip] = useState(0);
@@ -92,7 +100,13 @@ export function LobbyScreen({ team, episodeTitle, curiosities }: Props) {
               <span className="text-mist">·</span>{' '}
               <span className="text-piratas text-glow-blue">{team.pirateName}</span>
             </h1>
+            {team.firstNames?.length ? (
+              <p className="mt-1 font-type text-base text-mist">
+                {formatFirstNames(team.firstNames)}
+              </p>
+            ) : null}
           </div>
+          {!team.firstNames?.length && onSaveNames && <AskNames onSave={onSaveNames} />}
           <div role="status" aria-live="polite">
             <Typewriter
               text="Aguardando a Narradora..."
@@ -119,5 +133,42 @@ export function LobbyScreen({ team, episodeTitle, curiosities }: Props) {
         </div>
       </main>
     </HalftoneBackground>
+  );
+}
+
+/** Ficha antiga (sem nome): os alunos escrevem o primeiro nome enquanto esperam (30/11). */
+function AskNames({ onSave }: { onSave: (names: string[]) => Promise<void> }) {
+  const [names, setNames] = useState<[string, string]>(['', '']);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const parsed = parseFirstNames(names);
+  return (
+    <section
+      aria-label="Quem joga nesta dupla"
+      className="flex max-w-md flex-col gap-3 rounded-md border-[3px] border-brass bg-night/80 p-4"
+    >
+      <p className="font-heist text-2xl tracking-wider text-brass">✍️ QUEM JOGA NESTA DUPLA?</p>
+      <FirstNamesFields value={names} onChange={setNames} disabled={busy} />
+      {err && (
+        <p role="alert" className="font-bold text-alert">
+          {err}
+        </p>
+      )}
+      <ComicButton
+        variant="brass"
+        icon="✔"
+        disabled={!parsed || busy}
+        onClick={() => {
+          if (!parsed) return;
+          setBusy(true);
+          setErr(null);
+          void onSave(parsed)
+            .catch(() => setErr('Não deu para salvar. Tentem de novo.'))
+            .finally(() => setBusy(false));
+        }}
+      >
+        Salvar nomes
+      </ComicButton>
+    </section>
   );
 }

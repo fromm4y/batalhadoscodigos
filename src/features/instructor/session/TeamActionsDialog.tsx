@@ -1,3 +1,4 @@
+import { formatFirstNames } from '@/content/names';
 import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/avatar/Avatar';
@@ -81,6 +82,7 @@ export function TeamActionsDialog({ ctx, team, player, episode, level, onClose }
             <div>
               <h2 id="team-actions-title" className="font-heist text-4xl tracking-wider">
                 {team.cityName} · {team.pirateName}
+                {team.firstNames?.length ? ` (${formatFirstNames(team.firstNames)})` : ''}
               </h2>
               <p className="font-type text-sm">
                 {player.side === 'red'

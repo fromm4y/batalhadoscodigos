@@ -186,4 +186,19 @@ describe('importar de outro banco (banco reserva)', () => {
     expect(r.body.unmapped).toEqual([]);
     expect((await db.doc('classes/c2').get()).data()?.instructorId).toBe(zoe.uid);
   });
+  it('lista as turmas da origem e traz só as marcadas (com as sessões delas)', async () => {
+    const l = await call(adminImport, { action: 'list' }, { token: chefeToken });
+    expect(l.status).toBe(200);
+    expect((l.body.classes as { id: string }[]).map((c) => c.id).sort()).toEqual(['c1', 'c2']);
+    expect((await call(adminImport, { action: 'list' }, { token: anaToken })).status).toBe(403);
+    const r = await call(
+      adminImport,
+      { confirm: 'COPIAR', classIds: ['c1'] },
+      { token: chefeToken },
+    );
+    expect(r.status).toBe(200);
+    expect((await db.doc('classes/c1/teams/t1').get()).exists).toBe(true);
+    expect((await db.doc('sessions/s1').get()).exists).toBe(true);
+    expect((await db.doc('classes/c2').get()).exists).toBe(false);
+  });
 });

@@ -328,6 +328,14 @@ function Game({ claims }: { claims: TeamClaims }) {
         team={team}
         episodeTitle={`Ep. ${episode.number} — ${episode.title}`}
         curiosities={episode.curiosities}
+        onSaveNames={(firstNames) =>
+          updateDoc(
+            doc(getFirebase('student').db, 'classes', claims.classId, 'teams', claims.teamId),
+            {
+              firstNames,
+            },
+          )
+        }
       />
     );
   } else if (effective.phase === 'planning') {

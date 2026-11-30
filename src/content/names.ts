@@ -114,3 +114,28 @@ export const NAME_GROUPS = {
 
 export type CityName = (typeof CITY_NAMES)[number];
 export type PirateName = (typeof PIRATE_NAMES)[number];
+
+/**
+ * Primeiro nome dos alunos da dupla (decisão da May, 30/11: ajuda a reconhecer a dupla na
+ * mescla de fichas). SÓ o primeiro nome (uma palavra, sem sobrenome), 1 ou 2 alunos.
+ * Aparece pequeno embaixo do codinome nas telas da Narradora e na ficha da própria dupla;
+ * nunca no projetor, certificado ou CSV. Apagado no "Encerrar temporada" (junto com a dupla).
+ */
+export const FIRST_NAME_MAX = 20;
+const FIRST_NAME = /^[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'-]{1,19}$/;
+
+/** Valida e arruma ("ana" → "Ana"). Devolve null se algum nome for inválido. */
+export function parseFirstNames(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const names = raw.map((n) => (typeof n === 'string' ? n.trim() : '')).filter((n) => n.length > 0);
+  if (names.length < 1 || names.length > 2) return null;
+  if (!names.every((n) => FIRST_NAME.test(n))) return null;
+  const cap = (w: string) =>
+    w.charAt(0).toLocaleUpperCase('pt-BR') + w.slice(1).toLocaleLowerCase('pt-BR');
+  return names.map((n) => n.split('-').map(cap).join('-'));
+}
+
+/** "Ana e Leo" (ou só "Ana"). */
+export function formatFirstNames(names: readonly string[] | undefined | null): string {
+  return (names ?? []).join(' e ');
+}
