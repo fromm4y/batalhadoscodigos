@@ -59,10 +59,28 @@ export function remapOwners(data: DocumentData, map: Map<string, string>): Docum
   return out;
 }
 
+/** Turmas do banco de origem, para a admin escolher quais trazer (30/11). */
+export async function listSourceClasses(
+  src: Firestore,
+): Promise<{ id: string; name: string; teams: number; archived: boolean }[]> {
+  const snap = await src.collection('classes').get();
+  const out = await Promise.all(
+    snap.docs.map(async (d) => ({
+      id: d.id,
+      name: String(d.data().name ?? d.id),
+      archived: d.data().archived === true,
+      teams: (await d.ref.collection('teams').count().get()).data().count,
+    })),
+  );
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 export async function importAll(
   src: Firestore,
   dst: Firestore,
   findDestUid: (email: string) => Promise<string | null>,
+  /** 30/11: só estas turmas (e as sessões delas); sem a lista, o banco inteiro */
+  classIds?: string[],
 ): Promise<ImportResult> {
   const { map, unmapped } = await buildUidMap(src, findDestUid);
   const writer = dst.bulkWriter();
@@ -99,8 +117,15 @@ export async function importAll(
     docs++;
   }
 
+  const only = classIds?.length ? new Set(classIds) : null;
   async function copyCollection(col: CollectionReference, destPath: string) {
-    const snap = await col.get();
+    let snap = await col.get();
+    if (only && col.path === 'classes')
+      snap = { docs: snap.docs.filter((d) => only.has(d.id)) } as typeof snap;
+    if (only && col.path === 'sessions')
+      snap = {
+        docs: snap.docs.filter((d) => only.has(String(d.data().classId))),
+      } as typeof snap;
     const isTeams = /^classes\/[^/]+\/teams$/.test(col.path);
     for (const d of snap.docs) {
       let id = d.id;

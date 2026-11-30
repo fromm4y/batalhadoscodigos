@@ -148,24 +148,20 @@ describe('limpar sessões antigas (SPEC-02 A3)', () => {
     await ref.update({ episodeId: 'ep2', phase: 'end' });
     await ref.collection('players').doc('t1').set({ teamId: 't1', side: 'red', mode: 'pessoas' });
     const at = { episodeId: 'ep2', level: 'B', side: 'red', hintLevel: 0 };
-    await ref
-      .collection('attempts')
-      .add({
-        ...at,
-        teamId: 't1',
-        challengeKey: 'red-lock1',
-        correct: false,
-        msSinceChallengeStart: 20000,
-      });
-    await ref
-      .collection('attempts')
-      .add({
-        ...at,
-        teamId: 't1',
-        challengeKey: 'red-lock1',
-        correct: true,
-        msSinceChallengeStart: 45000,
-      });
+    await ref.collection('attempts').add({
+      ...at,
+      teamId: 't1',
+      challengeKey: 'red-lock1',
+      correct: false,
+      msSinceChallengeStart: 20000,
+    });
+    await ref.collection('attempts').add({
+      ...at,
+      teamId: 't1',
+      challengeKey: 'red-lock1',
+      correct: true,
+      msSinceChallengeStart: 45000,
+    });
     expect(
       (await call(adminCleanup, { scope: 'sessions' }, { token: anaToken })).body.deleted,
     ).toBe(1);

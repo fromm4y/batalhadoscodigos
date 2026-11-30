@@ -192,8 +192,29 @@ describe('juntar turmas', () => {
     expect((await db.doc('classes/c2').get()).exists).toBe(false);
   });
 
+  it('sessão vencida não trava a mescla (é encerrada); só a sessão no prazo bloqueia', async () => {
+    await db.doc('sessions/s7').set({
+      classId: 'c2',
+      instructorId: anaUid,
+      status: 'open',
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+    const r = await call(
+      merge,
+      { kind: 'classes', keepClassId: 'c1', fromClassId: 'c2', confirmName: '6º A avançados' },
+      { token: anaToken },
+    );
+    expect(r.status).toBe(200);
+    expect((await db.doc('sessions/s7').get()).data()?.status).toBe('finished');
+  });
+
   it('não junta com sessão aberta na outra turma', async () => {
-    await db.doc('sessions/s8').set({ classId: 'c2', instructorId: anaUid, status: 'open' });
+    await db.doc('sessions/s8').set({
+      classId: 'c2',
+      instructorId: anaUid,
+      status: 'open',
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
     const r = await call(
       merge,
       { kind: 'classes', keepClassId: 'c1', fromClassId: 'c2', confirmName: '6º A avançados' },

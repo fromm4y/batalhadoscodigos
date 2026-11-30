@@ -165,12 +165,21 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function validFirstNames(n) {
+      return n is list && n.size() >= 1 && n.size() <= 2
+        && n[0] is string && n[0].size() >= 2 && n[0].size() <= 20 && !n[0].matches('.*\\s.*')
+        && (n.size() == 1 || (n[1] is string && n[1].size() >= 2 && n[1].size() <= 20 && !n[1].matches('.*\\s.*')));
+    }
     match /classes/{classId}/teams/{teamId} {
       allow read: if ownsClass(classId)
         || isAdmin()
         || (teamSessionOpen() && request.auth.token.classId == classId);
       // Etapa 3: a dupla atualiza só o próprio total, nunca negativo e em passos pequenos
       // (anti-trapaça de nível MVP, SPEC 8.3). Criação e PIN continuam nas funções da Vercel.
+      // 30/11: a dupla escreve o primeiro nome dos alunos (1 ou 2, curtos; a tela valida o resto)
+      allow update: if isOwnTeam(classId, teamId)
+        && changedOnly(['firstNames'])
+        && validFirstNames(request.resource.data.firstNames);
       allow update: if isOwnTeam(classId, teamId)
         && changedOnly(['totalPoints'])
         && request.resource.data.totalPoints is int
@@ -180,7 +189,8 @@ service cloud.firestore {
         && request.resource.data.totalPoints - resource.data.totalPoints <= 7;
       // A Narradora lança pontos e entrega as cartas do Álbum no fim do episódio (16/11).
       allow update: if ownsClass(classId)
-        && changedOnly(['totalPoints', 'cards', 'stamps', 'badges', 'episodesPlayed'])
+        && changedOnly(['totalPoints', 'cards', 'stamps', 'badges', 'episodesPlayed', 'firstNames'])
+        && (!('firstNames' in request.resource.data) || validFirstNames(request.resource.data.firstNames))
         && request.resource.data.totalPoints is int
         && request.resource.data.totalPoints >= 0
         && (!('cards' in request.resource.data) || request.resource.data.cards is list)

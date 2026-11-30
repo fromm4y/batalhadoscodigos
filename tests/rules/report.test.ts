@@ -16,6 +16,7 @@ import {
   getDocs,
   serverTimestamp,
   setDoc,
+  updateDoc,
   type Firestore,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
@@ -95,5 +96,23 @@ describe('relatório da turma (SPEC-02 F)', () => {
     await assertSucceeds(getDoc(ref(asAna())));
     await assertFails(getDoc(ref(asTeam('a'))));
     await assertFails(setDoc(ref(asTeam('a')), { episodeId: 'ep1', teams: 9, attempts: 9 }));
+  });
+});
+
+describe('primeiro nome dos alunos (30/11)', () => {
+  it('a dupla escreve o próprio nome (1 ou 2, sem sobrenome); não mexe na ficha de outra', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const t of ['a', 'b'])
+        await setDoc(doc(ctx.firestore(), 'classes', 'turma', 'teams', t), {
+          cityName: t,
+          totalPoints: 0,
+        });
+    });
+    const ref = (db: Firestore, t: string) => doc(db, 'classes', 'turma', 'teams', t);
+    await assertSucceeds(updateDoc(ref(asTeam('a'), 'a'), { firstNames: ['Ana', 'Leo'] }));
+    await assertFails(updateDoc(ref(asTeam('a'), 'a'), { firstNames: ['Ana Souza'] }));
+    await assertFails(updateDoc(ref(asTeam('a'), 'a'), { firstNames: ['Ana', 'Leo', 'Bia'] }));
+    await assertFails(updateDoc(ref(asTeam('a'), 'b'), { firstNames: ['Zé'] }));
+    await assertSucceeds(updateDoc(ref(asAna(), 'b'), { firstNames: ['Bia'] }));
   });
 });

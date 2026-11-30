@@ -68,6 +68,10 @@ export function mergeTeamDocs(
     badges: mergeBadges(keep.badges as Badge[], other.badges as Badge[]),
     stamps,
     episodesPlayed: Math.max(stamps.length, Number(keep.episodesPlayed ?? 0)),
+    // primeiro nome dos alunos: o da ficha que fica; se ela não tem, o da outra
+    ...(keep.firstNames || other.firstNames
+      ? { firstNames: keep.firstNames ?? other.firstNames }
+      : {}),
   };
 }
 
@@ -178,7 +182,16 @@ export async function mergeClasses(
     .where('classId', '==', fromClassId)
     .where('status', '==', 'open')
     .get();
-  if (!open.empty) throw new HttpError(409, 'Encerre a sessão aberta da outra turma antes.');
+  // 30/11: sessão vencida (passou das 3 h) continua "open" no banco até alguém encerrar.
+  // Só bloqueia a que está aberta DE VERDADE; as vencidas são encerradas aqui.
+  const now = Date.now();
+  const live = open.docs.filter((d) => {
+    const exp = d.data().expiresAt as { toMillis?: () => number } | undefined;
+    return (exp?.toMillis?.() ?? 0) > now;
+  });
+  for (const d of open.docs) if (!live.includes(d)) await d.ref.update({ status: 'finished' });
+  if (live.length)
+    throw new HttpError(409, 'A outra turma está com uma sessão em andamento: encerre-a antes.');
 
   const w = db.bulkWriter();
   const teams = await db.collection(`classes/${fromClassId}/teams`).get();

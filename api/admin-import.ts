@@ -7,12 +7,12 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdmin, getSourceDb } from './_lib/admin.js';
 import { allowMethods, body, sendError } from './_lib/http.js';
-import { importAll } from './_lib/importData.js';
+import { importAll, listSourceClasses } from './_lib/importData.js';
 import { HttpError, requireInstructor } from './_lib/instructor.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   if (!allowMethods(req, res, ['POST'])) return;
-  if (body(req).confirm !== 'COPIAR')
+  if (body(req).action !== 'list' && body(req).confirm !== 'COPIAR')
     return sendError(res, 400, 'Digite COPIAR para confirmar a importação.');
   try {
     const { db, auth, projectId } = getAdmin();
@@ -27,18 +27,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       );
     if (source.projectId === projectId)
       return sendError(res, 409, 'A origem é o próprio banco deste site. Confira a variável.');
-    const r = await importAll(source.db, db, async (email) => {
-      try {
-        return (await auth.getUserByEmail(email)).uid;
-      } catch {
-        return null;
-      }
-    });
+    const b = body(req);
+    // 30/11: listar as turmas da origem para a admin escolher
+    if (b.action === 'list')
+      return void res
+        .status(200)
+        .json({ ok: true, from: source.projectId, classes: await listSourceClasses(source.db) });
+    const classIds = Array.isArray(b.classIds)
+      ? b.classIds.filter(
+          (x): x is string => typeof x === 'string' && /^[A-Za-z0-9]{1,40}$/.test(x),
+        )
+      : undefined;
+    const r = await importAll(
+      source.db,
+      db,
+      async (email) => {
+        try {
+          return (await auth.getUserByEmail(email)).uid;
+        } catch {
+          return null;
+        }
+      },
+      classIds,
+    );
     await db.collection('auditLog').add({
       by: me.uid,
       action: 'import',
       from: source.projectId,
       docs: r.docs,
+      classes: classIds?.length ?? 'todas',
       at: FieldValue.serverTimestamp(),
     });
     res.status(200).json({ ok: true, from: source.projectId, ...r });

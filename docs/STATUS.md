@@ -1,8 +1,17 @@
 # Status do projeto — A Grande Caçada aos Códigos
 
-_Atualizado em 25/11/2026._
+_Atualizado em 30/11/2026._
 
 **Resumo:** os **5 episódios são jogáveis** e o **plano inteiro está pronto**: Partes A a F do SPEC-02 (a F, relatório da turma, entrou em 25/11). Também dá para **mesclar** fichas, turmas e bancos (reserva ↔ principal).
+
+## 🆕 Novidades de 30/11 (pedidos da May)
+
+- **Mesclar turmas destravado:** sessão que já venceu (passou das 3 h) e ficou "aberta" no banco não bloqueia mais; ela é encerrada na hora. Só bloqueia sessão em andamento de verdade.
+- **Primeiro nome dos alunos** (só o primeiro nome, 1 ou 2 por dupla): perguntado ao criar a dupla (passo "Quem joga") e no lobby para as duplas antigas. Aparece **pequeno embaixo do codinome** nas telas da Narradora e na ficha da própria dupla; a Narradora corrige pelo ✏️. **Nunca** no projetor, certificado ou CSV; apagado no "Encerrar temporada".
+- **Banco reserva por turma:** no Admin, "🔎 Ver turmas do outro banco" lista as turmas; marque as que quer e digite COPIAR (ou "Trazer tudo").
+- **Pistas na mescla:** o painel 🔀 sugere fichas que parecem da mesma dupla (mesmos nomes ou mesmo personagem); um clique preenche a mescla. Mostra quantas duplas ainda estão sem nome.
+- **Relatório:** "acertou de primeira" agora segue o tempo da tentativa (antes dependia da ordem do banco).
+- ⚠️ **Publicar o `firestore.rules` nos DOIS bancos** (principal e reserva): a dupla só consegue salvar o nome no lobby com as regras novas.
 
 ## 🗺️ Plano em andamento (15/11)
 
