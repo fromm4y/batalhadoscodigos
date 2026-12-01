@@ -4,6 +4,12 @@ _Atualizado em 30/11/2026._
 
 **Resumo:** os **5 episódios são jogáveis** e o **plano inteiro está pronto**: Partes A a F do SPEC-02 (a F, relatório da turma, entrou em 25/11). Também dá para **mesclar** fichas, turmas e bancos (reserva ↔ principal).
 
+## 🔌 Ep. 3 mais difícil (01/12, pedido da May)
+
+- **Painel do ENIAC:** mais encaixes e módulos-pegadinha sobrando em todos os níveis; a conta ao vivo fica só na etapa 1 (A/B); no C, a etapa 2 do Cofre é uma sabotagem com dois pares trocados.
+- **Quiz:** uma pergunta a mais em cada etapa. **Enigma/anagrama do B (etapa 2):** digitado / sem letra fixa. **Enigma do A:** 4 alternativas.
+- Continua espelhado, com uma única ordem certa por painel e sem respostas repetidas entre os lados. O roteiro e o gabarito da Narradora se atualizam sozinhos.
+
 ## 🐛 Correção da aula de 01/12: ninguém mais à frente volta
 
 - **O que aconteceu:** sessão no Ep. 2, uma aluna no Ep. 3 e um aluno no Ep. 4. Ao mudar a sessão para o Ep. 3, o aluno do Ep. 4 foi puxado de volta (e perdeu o progresso do Ep. 4).
