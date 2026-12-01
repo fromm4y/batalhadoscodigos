@@ -37,7 +37,7 @@
 4. **Pista falada:** abra "📜 Roteiro deste episódio", fale a pista para o grupo e clique em "📻 Já falei a pista". A transmissão da turma não vale para quem está em outro episódio.
 5. Se a dupla jogava contra outra dupla que ainda não terminou, o **robô assume o lugar** dela: a rival continua jogando normalmente.
 6. **Tela dividida:** enquanto houver duplas em outro episódio, o painel se divide: à esquerda o que vale para a sessão (código, projetor, alarme, ranking), no meio **o episódio da turma** (vermelho) e à direita **o grupo** (latão), cada um com fases, pista e duplas.
-7. **A turma toda mudou?** Use "Passar a turma toda" (ou passe a última dupla): a **sessão inteira** vira o episódio novo. Fases, transmissão, botões e o **alarme do museu** (que pode acontecer de novo) passam a ser do episódio novo.
+7. **A turma mudou de episódio?** Use "Sessão no Ep. X" (o da maioria) ou "Passar a turma toda": a **sessão** vira o episódio novo (fases, transmissão, botões e o alarme do museu). **Quem já está mais à frente continua onde está**, com a fase dele, na metade "Grupo".
 
 ## Ep. 5 (Deep Blue): a turma inteira contra a máquina 🤝
 

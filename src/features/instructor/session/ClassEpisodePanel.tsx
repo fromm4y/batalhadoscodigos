@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { ComicButton, ComicPanel, cn } from '@/components/comic';
 import { nextInSeason, seasonEpisodes } from '@/content/season';
-import { finishedTeams, groupByEpisode, promotionPlan } from '@/engine/episodeSwitch';
+import { finishedTeams, groupByEpisode, majorityEpisode } from '@/engine/episodeSwitch';
 import { useSeasonOrder } from '@/features/game/useEpisodeHook';
 import type { Level, PlayerDoc, SessionDoc } from '@/types/domain';
 import type { WithId } from '../data';
 import { epLabel } from './epLabel';
-import { moveTeams, moveWholeClass, promoteIfWholeClass } from './episodeOps';
+import { moveTeams, moveWholeClass, switchSessionEpisode } from './episodeOps';
 import type { Ctx } from './matchOps';
 
 /**
@@ -31,7 +31,11 @@ export function ClassEpisodePanel({
   const mine = groups.find((g) => g.episodeId === session.episodeId)?.players ?? [];
   const done = finishedTeams(mine).map((p) => p.teamId);
   const next = nextInSeason(order, session.episodeId);
-  const plan = promotionPlan(players, session.episodeId);
+  // 01/12: a sessão pode ir para qualquer episódio onde já há duplas (a maioria primeiro)
+  const others = groups
+    .filter((g) => g.episodeId !== session.episodeId)
+    .sort((a, b) => b.players.length - a.players.length);
+  const majority = majorityEpisode(players, session.episodeId);
   const targets = ids.filter((id) => id !== session.episodeId);
   const [target, setTarget] = useState(next ?? targets[0] ?? '');
   const [confirm, setConfirm] = useState(false);
@@ -55,24 +59,41 @@ export function ClassEpisodePanel({
 
   return (
     <ComicPanel caption="📺 Trocar de episódio" tone="graphite" className="pt-8">
-      {plan && (
-        <div className="mb-4 rounded-md border-2 border-brass bg-brass/15 p-3">
+      {others.length > 0 && (
+        <div
+          className={cn(
+            'mb-4 rounded-md border-2 p-3',
+            majority ? 'border-brass bg-brass/15' : 'border-graphite-light',
+          )}
+        >
           <p className="mb-2 font-bold text-paper">
-            Toda a turma já está no {epLabel(plan.episodeId)}.
+            {majority
+              ? `Ninguém ficou no ${epLabel(session.episodeId)}: mude a sessão para onde a turma está.`
+              : 'Mudar a sessão para o episódio da maioria:'}
           </p>
-          <ComicButton
-            variant="brass"
-            icon="🎬"
-            disabled={busy}
-            onClick={() =>
-              void run(
-                () => promoteIfWholeClass(ctx).then(() => undefined),
-                `Pronto! A sessão agora é do ${epLabel(plan.episodeId)}.`,
-              )
-            }
-          >
-            Mudar a sessão para o {epLabel(plan.episodeId)}
-          </ComicButton>
+          <div className="flex flex-col gap-2">
+            {others.map((g) => (
+              <ComicButton
+                key={g.episodeId}
+                variant={g.episodeId === majority ? 'brass' : 'paper'}
+                icon="🎬"
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () => switchSessionEpisode(ctx, g.episodeId).then(() => undefined),
+                    `Pronto! A sessão agora é do ${epLabel(g.episodeId)}. Quem está em outro episódio continua onde estava.`,
+                  )
+                }
+              >
+                Sessão no {epLabel(g.episodeId)} ({g.players.length} dupla
+                {g.players.length > 1 ? 's' : ''})
+              </ComicButton>
+            ))}
+          </div>
+          <p className="mt-2 font-type text-xs text-mist">
+            Quem está em outro episódio (à frente ou atrás) continua exatamente onde está, com a
+            fase dele.
+          </p>
         </div>
       )}
 
@@ -94,7 +115,7 @@ export function ClassEpisodePanel({
           Passar quem abriu o Cofre ({done.length}) para o {epLabel(next)}
         </ComicButton>
       )}
-      {!plan && done.length === 0 && (
+      {others.length === 0 && done.length === 0 && (
         <p className="mb-3 font-type text-sm text-mist">
           Quando alguém abrir o Cofre, aparece aqui o botão para passar para o próximo episódio. Uma
           dupla de cada vez: clique nela → "Episódio desta dupla".
@@ -122,7 +143,8 @@ export function ClassEpisodePanel({
           {confirm ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-type text-sm text-mist">
-                Fecha o episódio de cada dupla (carta e selos) e a sessão inteira vira o novo.
+                Passa só quem está atrás (com carta e selos do episódio que fecha). Quem já está
+                nele ou mais à frente continua onde está.
               </span>
               <ComicButton
                 variant="red"

@@ -114,26 +114,70 @@ export function finishedTeams<T extends Pick<PlayerDoc, 'progress' | 'side'>>(pl
 
 const PHASE_ORDER: Phase[] = ['lobby', 'planning', 'locks', 'vault', 'end'];
 
+/** Número do episódio na temporada longa (ep1 = 1 ... ep5 = 5): quem está "à frente". */
+export function episodeNumber(episodeId: string): number {
+  const n = Number(/^ep(\d+)$/.exec(episodeId)?.[1]);
+  return Number.isFinite(n) ? n : 0;
+}
+
+type SwitchPlayer = Pick<PlayerDoc, 'episodeOverride' | 'phaseOverride'> & { teamId: string };
+
+export type SessionSwitch = {
+  episodeId: string;
+  /** fase da sessão: a mais atrasada de quem está no episódio novo */
+  phase: Phase;
+  /** o que muda em cada dupla (só o necessário) */
+  updates: Record<string, { episodeOverride: string | null; phaseOverride: Phase | null }>;
+  /** duplas que estão no episódio novo (o alarme do museu vale de novo para elas) */
+  joining: string[];
+};
+
 /**
- * A turma toda está num episódio diferente do da sessão: a sessão passa a ser desse episódio
- * (30/11). A fase da sessão é a mais atrasada do grupo; quem está em outra fase fica com a
- * própria (`phaseOverride`). `null` se ainda há duplas no episódio da sessão ou em vários.
+ * A sessão passa a ser do episódio `target` (30/11 → 01/12, pedido da May). Quem já está nele
+ * segue a fase da sessão; **quem está em qualquer outro episódio (à frente ou atrás) continua
+ * exatamente onde está**, com o episódio e a fase que tinha. `null` se ninguém está em `target`.
  */
-export function promotionPlan(
-  players: readonly (Pick<PlayerDoc, 'episodeOverride' | 'phaseOverride'> & { teamId: string })[],
+export function sessionSwitchPlan(
+  players: readonly SwitchPlayer[],
   sessionEpisodeId: string,
-): { episodeId: string; phase: Phase; overrides: Record<string, Phase | null> } | null {
-  if (!players.length) return null;
-  const eps = new Set(players.map((p) => effectiveEpisode(p, sessionEpisodeId)));
-  if (eps.size !== 1) return null;
-  const episodeId = [...eps][0]!;
-  if (episodeId === sessionEpisodeId) return null;
-  const phaseOf = (p: Pick<PlayerDoc, 'phaseOverride'>) => p.phaseOverride ?? 'planning';
-  const phase = players
+  sessionPhase: Phase,
+  target: string,
+): SessionSwitch | null {
+  if (target === sessionEpisodeId) return null;
+  const inTarget = players.filter((p) => effectiveEpisode(p, sessionEpisodeId) === target);
+  if (!inTarget.length) return null;
+  const phaseOf = (p: SwitchPlayer) => p.phaseOverride ?? 'planning';
+  const phase = inTarget
     .map(phaseOf)
     .reduce((a, b) => (PHASE_ORDER.indexOf(b) < PHASE_ORDER.indexOf(a) ? b : a));
-  const overrides = Object.fromEntries(
-    players.map((p) => [p.teamId, phaseOf(p) === phase ? null : phaseOf(p)]),
-  );
-  return { episodeId, phase, overrides };
+  const updates: SessionSwitch['updates'] = {};
+  for (const p of players) {
+    const ep = effectiveEpisode(p, sessionEpisodeId);
+    updates[p.teamId] =
+      ep === target
+        ? { episodeOverride: null, phaseOverride: phaseOf(p) === phase ? null : phaseOf(p) }
+        : // fica onde está: episódio e fase passam a ser explícitos
+          { episodeOverride: ep, phaseOverride: p.phaseOverride ?? sessionPhase };
+  }
+  return { episodeId: target, phase, updates, joining: inTarget.map((p) => p.teamId) };
+}
+
+/**
+ * Ninguém mais no episódio da sessão: para qual episódio a sessão deve ir? O que tem mais
+ * duplas (empate: o mais atrasado). `null` se ainda há duplas no episódio da sessão.
+ */
+export function majorityEpisode(
+  players: readonly SwitchPlayer[],
+  sessionEpisodeId: string,
+): string | null {
+  if (!players.length) return null;
+  const count = new Map<string, number>();
+  for (const p of players) {
+    const ep = effectiveEpisode(p, sessionEpisodeId);
+    count.set(ep, (count.get(ep) ?? 0) + 1);
+  }
+  if (count.has(sessionEpisodeId)) return null;
+  return [...count.entries()].sort(
+    (a, b) => b[1] - a[1] || episodeNumber(a[0]) - episodeNumber(b[0]),
+  )[0]![0];
 }
