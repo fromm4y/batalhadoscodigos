@@ -4,6 +4,11 @@ _Atualizado em 30/11/2026._
 
 **Resumo:** os **5 episódios são jogáveis** e o **plano inteiro está pronto**: Partes A a F do SPEC-02 (a F, relatório da turma, entrou em 25/11). Também dá para **mesclar** fichas, turmas e bancos (reserva ↔ principal).
 
+## 🐛 Correção da aula de 01/12: ninguém mais à frente volta
+
+- **O que aconteceu:** sessão no Ep. 2, uma aluna no Ep. 3 e um aluno no Ep. 4. Ao mudar a sessão para o Ep. 3, o aluno do Ep. 4 foi puxado de volta (e perdeu o progresso do Ep. 4).
+- **Agora:** mudar a sessão para um episódio só mexe em quem está nele; "Passar a turma toda" só passa quem está **atrás**. Quem está à frente (ou atrás) continua exatamente onde está, com a fase dele, e aparece na metade "Grupo". O painel tem botões "Sessão no Ep. X (N duplas)" para cada episódio onde já há duplas, e o diálogo da dupla avisa quando a troca é para trás ("voltar: recomeça do zero").
+
 ## 📍 Onde cada dupla parou (01/12, pedido da May)
 
 - **Painel da sessão:** cada dupla mostra a trilha (🔒1 🔒2 🔒3 🏛️ ⭐) e a frase "Cadeado 2 · etapa 2 de 2 — “nome do desafio”", com dicas usadas e erros no desafio atual (respeita a fase própria e o episódio da dupla).

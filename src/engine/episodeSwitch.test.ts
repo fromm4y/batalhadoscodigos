@@ -10,7 +10,8 @@ import {
   groupPhase,
   inOtherEpisode,
   machineMatchIdFor,
-  promotionPlan,
+  majorityEpisode,
+  sessionSwitchPlan,
   withEpisode,
 } from './episodeSwitch';
 
@@ -87,35 +88,60 @@ describe('trocar de episódio na mesma sessão (30/11)', () => {
     expect(done).toHaveLength(1);
   });
 
-  it('turma toda em outro episódio: a sessão vira esse episódio (fase mais atrasada)', () => {
+  it('caso da aula de 01/12: mudar a sessão para o Ep. 3 NÃO puxa de volta quem está no Ep. 4', () => {
+    // sessão no Ep. 2; a aluna passou para o Ep. 3, o aluno foi do 3 para o 4
+    const players = [
+      { teamId: 'aluna', episodeOverride: 'ep3', phaseOverride: 'locks' as const },
+      { teamId: 'aluno', episodeOverride: 'ep4', phaseOverride: 'vault' as const },
+    ];
+    const plan = sessionSwitchPlan(players, 'ep2', 'end', 'ep3');
+    expect(plan).toEqual({
+      episodeId: 'ep3',
+      phase: 'locks',
+      joining: ['aluna'],
+      updates: {
+        aluna: { episodeOverride: null, phaseOverride: null },
+        aluno: { episodeOverride: 'ep4', phaseOverride: 'vault' },
+      },
+    });
+  });
+
+  it('quem fica para trás também continua onde está (fase explícita)', () => {
+    const plan = sessionSwitchPlan(
+      [
+        { teamId: 'a', episodeOverride: 'ep3', phaseOverride: 'planning' },
+        { teamId: 'b', episodeOverride: 'ep3', phaseOverride: 'locks' },
+        { teamId: 'c', episodeOverride: null, phaseOverride: null },
+      ],
+      'ep2',
+      'vault',
+      'ep3',
+    );
+    expect(plan?.phase).toBe('planning');
+    expect(plan?.updates).toEqual({
+      a: { episodeOverride: null, phaseOverride: null },
+      b: { episodeOverride: null, phaseOverride: 'locks' },
+      c: { episodeOverride: 'ep2', phaseOverride: 'vault' },
+    });
     expect(
-      promotionPlan(
-        [
-          { teamId: 'a', episodeOverride: 'ep3', phaseOverride: 'locks' },
-          { teamId: 'b', episodeOverride: 'ep3', phaseOverride: 'planning' },
-        ],
+      sessionSwitchPlan(
+        [{ teamId: 'a', episodeOverride: null, phaseOverride: null }],
         'ep2',
-      ),
-    ).toEqual({ episodeId: 'ep3', phase: 'planning', overrides: { a: 'locks', b: null } });
-    // ainda tem dupla no episódio da sessão, ou duplas em episódios diferentes
-    expect(
-      promotionPlan(
-        [
-          { teamId: 'a', episodeOverride: 'ep3', phaseOverride: 'locks' },
-          { teamId: 'b', episodeOverride: null, phaseOverride: null },
-        ],
-        'ep2',
+        'locks',
+        'ep3',
       ),
     ).toBeNull();
-    expect(
-      promotionPlan(
-        [
-          { teamId: 'a', episodeOverride: 'ep3', phaseOverride: 'locks' },
-          { teamId: 'b', episodeOverride: 'ep4', phaseOverride: 'locks' },
-        ],
-        'ep2',
-      ),
-    ).toBeNull();
-    expect(promotionPlan([], 'ep2')).toBeNull();
+  });
+
+  it('turma vazia no episódio da sessão: vai para o episódio com mais duplas (empate: o mais atrasado)', () => {
+    const p = (teamId: string, ep: string | null) => ({
+      teamId,
+      episodeOverride: ep,
+      phaseOverride: null,
+    });
+    expect(majorityEpisode([p('a', 'ep3'), p('b', 'ep4'), p('c', 'ep4')], 'ep2')).toBe('ep4');
+    expect(majorityEpisode([p('a', 'ep3'), p('b', 'ep4')], 'ep2')).toBe('ep3');
+    expect(majorityEpisode([p('a', null), p('b', 'ep4')], 'ep2')).toBeNull();
+    expect(majorityEpisode([], 'ep2')).toBeNull();
   });
 });

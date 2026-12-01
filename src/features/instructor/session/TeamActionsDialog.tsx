@@ -13,7 +13,7 @@ import { useLedger, type WithId } from '../data';
 import type { Ctx } from './matchOps';
 import { giveAbility, giveFreeHint, givePoints, setPhaseOverride, setSide } from './sessionOps';
 import { seasonEpisodes, nextInSeason } from '@/content/season';
-import { effectiveEpisode } from '@/engine/episodeSwitch';
+import { effectiveEpisode, episodeNumber } from '@/engine/episodeSwitch';
 import { useSeasonOrder } from '@/features/game/useEpisodeHook';
 import { moveTeams } from './episodeOps';
 import { epLabel } from './epLabel';
@@ -228,6 +228,9 @@ export function TeamActionsDialog({ ctx, team, player, episode, level, onClose }
                   {targets.map((id) => (
                     <option key={id} value={id}>
                       {epLabel(id)}
+                      {episodeNumber(id) < episodeNumber(current)
+                        ? ' (voltar: recomeça do zero)'
+                        : ''}
                     </option>
                   ))}
                 </select>
