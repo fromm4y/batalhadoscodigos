@@ -18,6 +18,7 @@ import { InstructorLayout } from '../InstructorLayout';
 import { SeasonCloseDialog } from '../lifecycle/SeasonCloseDialog';
 import { StatCards } from '../StatCards';
 import { MergePanel } from './MergePanel';
+import { LastStopPanel } from './LastStopPanel';
 
 /** `/instrutor/turmas/:classId` — duplas (avatares, pontos, reset de PIN) + ranking + "Abrir sessão". */
 export function ClassDetailPage() {
@@ -351,6 +352,14 @@ export function ClassDetailPage() {
         </div>
 
         <div className="flex flex-col gap-8 self-start">
+          {teams.data.length > 0 && (
+            <LastStopPanel
+              uid={c.instructorId}
+              classId={classId}
+              level={c.level}
+              teams={teams.data}
+            />
+          )}
           <ComicPanel caption="Ranking da temporada" tone="graphite" className="pt-8">
             {ranking.length === 0 ? (
               <p className="font-type text-mist">O ranking aparece quando as duplas pontuarem.</p>

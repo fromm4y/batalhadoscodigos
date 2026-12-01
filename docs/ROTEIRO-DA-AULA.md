@@ -10,6 +10,8 @@
 
 ## Antes da aula (10 min, uma vez por turma)
 
+- 📍 Na página da turma, o painel **"Onde cada dupla parou"** mostra em que cadeado/etapa cada dupla ficou na última aula (e quem faltou).
+
 - [ ] **Computadores das duplas:** Chrome atualizado, tela de pelo menos 1366×768, **fone de ouvido** em cada um.
 - [ ] Abrir o site em cada computador e deixar na tela de abertura (o museu no escuro).
 - [ ] **Seu computador:** entrar em `/instrutor` com o Google, abrir a turma e clicar em **Abrir sessão**.

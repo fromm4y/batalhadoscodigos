@@ -25,6 +25,8 @@ import type { Level, MatchDoc, PlayerDoc, SessionDoc } from '@/types/domain';
 import { InstructorLayout } from '../InstructorLayout';
 import { isOnline } from '../presence';
 import { SessionControls } from './SessionControls';
+import { ProgressTrail } from '@/components/game/ProgressTrail';
+import { whereStopped } from '@/engine/whereStopped';
 import { ClassEpisodePanel } from './ClassEpisodePanel';
 import { GroupPanel } from './GroupPanel';
 import { groupByEpisode, inOtherEpisode } from '@/engine/episodeSwitch';
@@ -153,6 +155,7 @@ export function SessionPage() {
           {list.map(({ p, t }) => {
             const online = isOnline(p.connected, p.lastSeenAt?.toMillis() ?? null, now);
             const flags = teamFlags(p, matches.data, episodeOf(p), level, s, now);
+            const where = whereStopped(s.phase, p, episodeOf(p), level);
             return (
               <li key={t.id}>
                 <button
@@ -178,8 +181,6 @@ export function SessionPage() {
                           ? '⚓ Piratas'
                           : 'sem lado'}
                       {' · '}
-                      {p.progress.vaultSolvedAt ? 'Cofre ✔' : `${p.progress.lockIndex}/3 cadeados`}
-                      {' · '}
                       {p.episodePoints} pts
                       {p.episodeOverride && (
                         <span className="ml-1 font-bold text-brass">
@@ -197,6 +198,14 @@ export function SessionPage() {
                     {online ? '● on-line' : '○ desconectada'}
                   </span>
                 </button>
+                {/* 01/12: onde a dupla parou, com a trilha do episódio */}
+                <div className="mt-1 rounded-sm bg-night/40 px-2 py-1">
+                  <ProgressTrail trail={where.trail} />
+                  <p className="mt-1 font-type text-sm leading-snug text-paper">
+                    📍 {where.headline}
+                  </p>
+                  {where.detail && <p className="font-type text-xs text-mist">{where.detail}</p>}
+                </div>
                 {flags.length > 0 && (
                   <p className="mt-1 flex flex-wrap gap-1">
                     {flags.map((f) => (

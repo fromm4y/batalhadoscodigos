@@ -4,6 +4,11 @@ _Atualizado em 30/11/2026._
 
 **Resumo:** os **5 episódios são jogáveis** e o **plano inteiro está pronto**: Partes A a F do SPEC-02 (a F, relatório da turma, entrou em 25/11). Também dá para **mesclar** fichas, turmas e bancos (reserva ↔ principal).
 
+## 📍 Onde cada dupla parou (01/12, pedido da May)
+
+- **Painel da sessão:** cada dupla mostra a trilha (🔒1 🔒2 🔒3 🏛️ ⭐) e a frase "Cadeado 2 · etapa 2 de 2 — “nome do desafio”", com dicas usadas e erros no desafio atual (respeita a fase própria e o episódio da dupla).
+- **Página da turma:** painel "📍 Onde cada dupla parou" com a última aula (data, episódio, trilha e frase de cada dupla, e quem faltou). Lê uma vez ao abrir (sem consulta periódica).
+
 ## 🖼️ Imagens completas (01/12)
 
 - Chegaram `card-ep5`, `teaser-ep5` e os 15 personagens que faltavam: **todas as imagens do `docs/IMAGENS.md` estão no jogo** (40 personagens × 2 versões, 5 episódios com cartas e ganchos).
