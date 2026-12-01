@@ -4,6 +4,10 @@ _Atualizado em 30/11/2026._
 
 **Resumo:** os **5 episódios são jogáveis** e o **plano inteiro está pronto**: Partes A a F do SPEC-02 (a F, relatório da turma, entrou em 25/11). Também dá para **mesclar** fichas, turmas e bancos (reserva ↔ principal).
 
+## 🖼️ Imagens completas (01/12)
+
+- Chegaram `card-ep5`, `teaser-ep5` e os 15 personagens que faltavam: **todas as imagens do `docs/IMAGENS.md` estão no jogo** (40 personagens × 2 versões, 5 episódios com cartas e ganchos).
+
 ## 🆕 Trocar de episódio na mesma sessão (30/11, pedido da May)
 
 - Quem terminou passa para o próximo episódio enquanto a turma continua: botão "Passar quem abriu o Cofre" no painel **📺 Episódios na sessão**, ou uma dupla de cada vez pelo diálogo da dupla.
