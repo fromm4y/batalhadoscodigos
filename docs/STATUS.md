@@ -4,6 +4,14 @@ _Atualizado em 30/11/2026._
 
 **Resumo:** os **5 episódios são jogáveis** e o **plano inteiro está pronto**: Partes A a F do SPEC-02 (a F, relatório da turma, entrou em 25/11). Também dá para **mesclar** fichas, turmas e bancos (reserva ↔ principal).
 
+## ♟️ Ep. 5 mais difícil (08/12, pedido da May)
+
+- Meta: **~20 minutos**, difícil mas não impossível (um aluno fez em 10).
+- **Quiz:** uma pergunta a mais por etapa. **Enigma:** A com 4 alternativas; B (etapa 2) digitado.
+- **Cofre (árvore de jogadas):** árvores maiores e com **iscas** (o número mais alto e a jogada com a maior média nunca são a resposta).
+- **Máquina-chefão:** um pouco mais lenta (fator 0,85 em vez de 0,7) para a turma conseguir vencer com o conteúdo mais longo. Continua mais rápida que a máquina normal, puxando 1,5× e com contra-ataque nos erros.
+- O apoio ao vivo do A e do B continua (decisão de 18/11).
+
 ## 🔌 Ep. 3 mais difícil (01/12, pedido da May)
 
 - **Painel do ENIAC:** mais encaixes e módulos-pegadinha sobrando em todos os níveis; a conta ao vivo fica só na etapa 1 (A/B); no C, a etapa 2 do Cofre é uma sabotagem com dois pares trocados.

@@ -78,8 +78,11 @@ export const GAME_RULES = {
      * inteira se empenhar. `speedFactor` multiplica o tempo dela por desafio (menor = mais
      * rápida), `pullFactor` multiplica o puxão dela e `counterPull` é o contra-ataque: cada
      * resposta errada de qualquer dupla puxa este tanto para a máquina.
+     * (08/12) O conteúdo ficou bem mais longo (meta da May: ~20 min, "difícil mas não
+     * impossível"); com 0,7 a máquina abriria o Cofre antes de quase toda turma. 0,85 mantém a
+     * máquina mais rápida que a normal, mas vencível por quem joga bem.
      */
-    boss: { speedFactor: 0.7, pullFactor: 1.5, counterPull: 3 },
+    boss: { speedFactor: 0.85, pullFactor: 1.5, counterPull: 3 },
     /** RN-C7: cada dupla que terminou o Cofre manda este tanto de reforços (Dica 1 grátis). */
     reinforcementsPerTeam: 1,
   },
